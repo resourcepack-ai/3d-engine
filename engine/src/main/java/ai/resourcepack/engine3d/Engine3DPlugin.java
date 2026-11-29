@@ -74,14 +74,24 @@ public final class Engine3DPlugin extends JavaPlugin implements Engine3D {
         BaseComponent words = TextComponent.fromLegacy(
                 ChatColor.AQUA + "3D " + ChatColor.GRAY + "3D Engine " + ChatColor.WHITE + update.latest()
                         + ChatColor.GRAY + " is out (you have " + update.running() + "). ");
-        TextComponent link = new TextComponent("Get it on SpigotMC");
+        TextComponent link = new TextComponent("Update");
         link.setColor(net.md_5.bungee.api.ChatColor.AQUA);
         link.setUnderlined(true);
         link.setClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, update.url()));
         link.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
                 new net.md_5.bungee.api.chat.hover.content.Text(update.url())));
-        // Both go in a fresh component: a deserialised one's extras can't be added to.
-        player.spigot().sendMessage(new TextComponent(words, link));
+        // Our Discord beside the download: where release notes and help are.
+        net.md_5.bungee.api.chat.TextComponent dot = new net.md_5.bungee.api.chat.TextComponent(" · ");
+        dot.setColor(net.md_5.bungee.api.ChatColor.DARK_GRAY);
+        net.md_5.bungee.api.chat.TextComponent discord = new net.md_5.bungee.api.chat.TextComponent("Discord");
+        discord.setColor(net.md_5.bungee.api.ChatColor.of("#8c9eff"));
+        discord.setUnderlined(true);
+        discord.setClickEvent(new net.md_5.bungee.api.chat.ClickEvent(net.md_5.bungee.api.chat.ClickEvent.Action.OPEN_URL,
+                ai.resourcepack.common.banner.StartupBanner.DISCORD));
+        discord.setHoverEvent(new net.md_5.bungee.api.chat.HoverEvent(net.md_5.bungee.api.chat.HoverEvent.Action.SHOW_TEXT,
+                new net.md_5.bungee.api.chat.hover.content.Text(ai.resourcepack.common.banner.StartupBanner.DISCORD)));
+        // All go in a fresh component: a deserialised one's extras can't be added to.
+        player.spigot().sendMessage(new TextComponent(words, link, dot, discord));
     }
 
     @Override
