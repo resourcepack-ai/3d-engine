@@ -116,7 +116,7 @@ switches concern what the plugin connects to:
 - **`update-check: true`** asks SpigotMC as the server starts whether a newer
   3D Engine is out, and if so tells the console and anybody with `3dengine.update`.
   Set it to `false` to turn that off.
-- **`telemetry: true`** is an anonymous usage count: every 5 minutes a random
+- **`telemetry: true`** is an anonymous usage count: every 30 minutes a random
   id the plugin made up the first time it started, how many players are online,
   and the names of installed plugins that depend on 3D Engine go to
   resourcepack.ai. No address, server name, player names or content. Set it to
