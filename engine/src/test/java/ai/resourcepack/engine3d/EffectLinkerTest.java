@@ -14,8 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Links the effects of a flamethrower addon kept beside the engine (its flame,
- * and any .glsl beside it) into 26.3's text shader and writes the result to
- * build/effects-out, where tools/compile-effects.mjs compiles it with glslang.
+ * and any .glsl beside it) into 26.3's text shader and 26.4's and writes the
+ * results to build/effects-out and build/effects-out/26.4, where
+ * tools/compile-effects.mjs compiles them with glslang.
  * That addon is not part of this repository: skipped without it.
  */
 class EffectLinkerTest {
@@ -42,5 +43,10 @@ class EffectLinkerTest {
         Files.createDirectories(out);
         Files.writeString(out.resolve("text.vsh"), v);
         Files.writeString(out.resolve("text.fsh"), f);
+        Path v264 = Path.of("src/main/resources/shader-src/26.4/text.vsh"), f264 = Path.of("src/main/resources/shader-src/26.4/text.fsh");
+        Path out264 = out.resolve("26.4");
+        Files.createDirectories(out264);
+        Files.writeString(out264.resolve("text.vsh"), EffectLinker.vertex(Files.readString(v264)));
+        Files.writeString(out264.resolve("text.fsh"), EffectLinker.fragment(Files.readString(f264), effects));
     }
 }
