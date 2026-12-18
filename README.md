@@ -17,8 +17,8 @@ restart only bakes what changed.
 
 ## Requirements
 
-- **Spigot or Paper on Minecraft 26.3.** The shaders and the pack format
-  (97.1) are that version's. On Paper, models that walk borrow Paper's mob
+- **Spigot or Paper on Minecraft 26.3 to 26.4.1.** The pack is 26.3's
+  (format 97.1) with 26.4's shaders in an overlay (format 104). On Paper, models that walk borrow Paper's mob
   pathfinding; on Spigot they use a path search of the engine's own.
 - Players need nothing installed: the pack is sent to them as they join.
 

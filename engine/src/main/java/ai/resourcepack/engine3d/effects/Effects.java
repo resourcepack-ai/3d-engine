@@ -3,6 +3,7 @@ package ai.resourcepack.engine3d.effects;
 import ai.resourcepack.engine3d.api.EffectInstance;
 import ai.resourcepack.engine3d.api.Particle;
 import ai.resourcepack.engine3d.bake.ObjCubed;
+import ai.resourcepack.engine3d.pack.PackBuilder;
 import ai.resourcepack.engine3d.runtime.platform.Platform;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -90,6 +91,10 @@ public final class Effects {
             String vsh = resource(jar, "shader-src/text.vsh"), fsh = resource(jar, "shader-src/text.fsh");
             files.put("assets/minecraft/shaders/core/text.vsh", EffectLinker.vertex(vsh).getBytes(StandardCharsets.UTF_8));
             files.put("assets/minecraft/shaders/core/text.fsh", EffectLinker.fragment(fsh, effects).getBytes(StandardCharsets.UTF_8));
+            // 26.4's text shader differs (fog before the OIT premultiply), so its client gets its own copy.
+            String vsh264 = resource(jar, "shader-src/26.4/text.vsh"), fsh264 = resource(jar, "shader-src/26.4/text.fsh");
+            files.put(PackBuilder.OVERLAY_26_4 + "/assets/minecraft/shaders/core/text.vsh", EffectLinker.vertex(vsh264).getBytes(StandardCharsets.UTF_8));
+            files.put(PackBuilder.OVERLAY_26_4 + "/assets/minecraft/shaders/core/text.fsh", EffectLinker.fragment(fsh264, effects).getBytes(StandardCharsets.UTF_8));
             files.put("assets/3dengine/textures/font/effect_marker.png",
                     ObjCubed.png(EffectLinker.GLYPH_TEXELS, EffectLinker.GLYPH_TEXELS, EffectLinker.markerTexture()));
             String font = "{\"providers\":[{\"type\":\"bitmap\",\"file\":\"3dengine:font/effect_marker.png\",\"height\":" + EffectLinker.GLYPH_HEIGHT

@@ -42,6 +42,15 @@ public final class PackBuilder {
 
     public static final String NAMESPACE = "3dengine";
 
+    /**
+     * The overlay holding 26.4's shaders (pack format 104): 26.4 decodes
+     * terrain vertices out of a buffer instead of attributes and fogs a colour
+     * before premultiplying it for OIT, so the 26.3 shaders at the pack's root
+     * would not compile there. The rest of the pack is the same for both.
+     */
+    public static final String OVERLAY_26_4 = "v104";
+    static final int FORMAT_26_4 = 104;
+
     private PackBuilder() {
     }
 
@@ -77,6 +86,21 @@ public final class PackBuilder {
         return out;
     }
 
+    /**
+     * From the configured format (26.3's 97.1 by default) up to 26.4's, with
+     * 26.4's shaders in their overlay. A format configured at 104 or above is
+     * that version alone.
+     */
+    static String mcmeta(int[] format, String description) {
+        String min = "[" + format[0] + "," + format[1] + "]";
+        if (format[0] >= FORMAT_26_4) {
+            return "{\"pack\":{\"min_format\":" + min + ",\"max_format\":" + min + ",\"description\":" + quote(description) + "}}";
+        }
+        String v264 = "[" + FORMAT_26_4 + ",0]";
+        return "{\"pack\":{\"min_format\":" + min + ",\"max_format\":" + v264 + ",\"description\":" + quote(description) + "},"
+                + "\"overlays\":{\"entries\":[{\"min_format\":" + v264 + ",\"max_format\":" + v264 + ",\"directory\":\"" + OVERLAY_26_4 + "\"}]}}";
+    }
+
     public static Pack build(Path jar, List<Entry> models, java.util.Map<String, byte[]> extras, int[] format, String description) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         java.util.Set<String> written = new java.util.HashSet<>();
@@ -88,8 +112,7 @@ public final class PackBuilder {
                 super.putNextEntry(e);
             }
         }) {
-            put(zip, "pack.mcmeta", ("{\"pack\":{\"min_format\":[" + format[0] + "," + format[1] + "],\"max_format\":[" + format[0] + "," + format[1]
-                    + "],\"description\":" + quote(description) + "}}").getBytes(StandardCharsets.UTF_8));
+            put(zip, "pack.mcmeta", mcmeta(format, description).getBytes(StandardCharsets.UTF_8));
             try (JarFile jf = new JarFile(jar.toFile())) {
                 Enumeration<JarEntry> entries = jf.entries();
                 while (entries.hasMoreElements()) {

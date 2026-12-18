@@ -31,7 +31,9 @@ pack:
   send: true
   required: false
   prompt: ""
-  # The pack format: [major, minor]. The shaders target Minecraft 26.3.
+  # The oldest pack format the pack is for: [major, minor]. The shaders are
+  # Minecraft 26.3's (97.1) with 26.4's (104) in an overlay, so the default
+  # serves 26.3 to 26.4.1.
   format: [97, 1]
   description: "3D Engine models"
 
