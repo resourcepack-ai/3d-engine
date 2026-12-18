@@ -47,6 +47,8 @@ final class StandIn {
     private static boolean looked, works;
     private static Method getHandle, send, levelOf, setId, dataCreate, pathOf;
     private static Field connection;
+    /** Whether the position sync packet carries the head's yaw (26.4+). */
+    private static boolean syncHeadYaw;
     private static Constructor<?> syncNew, bundleNew, profileNew, entryNew, infoNew, addNew, teleportNew, moveRotNew, attrNew, attributesNew,
             dataNew, cameraNew, markerNew, removeNew, infoRemoveNew;
     private static Object addPlayer, survival, playerType, markerType, vec3Zero, sharedFlags, scaleAttr, cameraAttr, speedAttr;
@@ -116,8 +118,15 @@ final class StandIn {
             cameraNew = cl.loadClass("net.minecraft.network.protocol.game.ClientboundSetCameraPacket").getConstructor(entity);
             Class<?> path = cl.loadClass("net.minecraft.world.entity.PositionPath");
             pathOf = path.getMethod("of", vec3Class);
-            syncNew = cl.loadClass("net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket")
-                    .getConstructor(int.class, path, float.class, float.class, boolean.class);
+            // 26.4 added the head's yaw: (id, path, yRot, xRot, yHeadRot, onGround).
+            Class<?> sync = cl.loadClass("net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket");
+            try {
+                syncNew = sync.getConstructor(int.class, path, float.class, float.class, float.class, boolean.class);
+                syncHeadYaw = true;
+            } catch (NoSuchMethodException older) {
+                syncNew = sync.getConstructor(int.class, path, float.class, float.class, boolean.class);
+                syncHeadYaw = false;
+            }
             bundleNew = cl.loadClass("net.minecraft.network.protocol.game.ClientboundBundlePacket").getConstructor(Iterable.class);
             markerNew = cl.loadClass("net.minecraft.world.entity.Marker").getConstructor(entityType, level);
             removeNew = cl.loadClass("net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket").getConstructor(int[].class);
@@ -285,7 +294,9 @@ final class StandIn {
      */
     private static Object sync(int entity, double x, double y, double z, float yaw, float pitch) throws ReflectiveOperationException {
         Object at = vec3Class.getConstructor(double.class, double.class, double.class).newInstance(x, y, z);
-        return syncNew.newInstance(entity, pathOf.invoke(null, at), yaw, pitch, false);
+        return syncHeadYaw
+                ? syncNew.newInstance(entity, pathOf.invoke(null, at), yaw, pitch, yaw, false)
+                : syncNew.newInstance(entity, pathOf.invoke(null, at), yaw, pitch, false);
     }
 
     /** Where a camera turned to (yaw, pitch) looks, as the game works it out. */
