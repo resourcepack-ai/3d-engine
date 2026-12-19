@@ -58,7 +58,7 @@ void main() {
     } else if (isCustom == 1) {
         // The decoder supplies the tint and the deformed surface normal.
         #define BLOCK
-        #include <minecraft:objmc_light.glsl>
+        #include <minecraft:engine3d_objmc_light.glsl>
     }
 
 #ifdef OIT_ALPHA_ONLY

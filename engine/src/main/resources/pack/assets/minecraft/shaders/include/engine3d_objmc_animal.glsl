@@ -192,6 +192,6 @@ if (ocAnimalAtlas.x >= 14 && ocAnimalAtlas.y >= 2) {
             }
         }
     } else if (ocAnimalVersion.a == 2 && ocAnimalAtlas.x >= 16) {
-        #include <minecraft:objmc_animal_v2.glsl>
+        #include <minecraft:engine3d_objmc_animal_v2.glsl>
     }
 }

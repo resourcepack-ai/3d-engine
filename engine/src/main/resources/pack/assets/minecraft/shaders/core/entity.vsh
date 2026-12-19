@@ -48,7 +48,7 @@ layout(location = 13) flat out int noshadow;
 layout(location = 14) out vec2 texCoordGlint;
 #endif
 
-#include <minecraft:objmc_tools.glsl>
+#include <minecraft:engine3d_objmc_tools.glsl>
 
 // Read appended equipment descriptors as IEEE-754 little-endian bytes.
 // Integer assembly also works on GLSL 330 without shader packing extensions.
@@ -97,9 +97,9 @@ void main() {
     // the existing path unless the complete marker matches.
     ivec4 ocEquipmentMarker = ivec4(texelFetch(Sampler0, ivec2(0), 0) * 255.0 + 0.5);
     if (ocEquipmentMarker == ivec4(12, 34, 56, 252)) {
-        #include <minecraft:objmc_animal.glsl>
+        #include <minecraft:engine3d_objmc_animal.glsl>
     } else {
-        #include <minecraft:objmc_main.glsl>
+        #include <minecraft:engine3d_objmc_main.glsl>
     }
 
     gl_Position = ProjMat * ModelViewMat * vec4(Pos, 1.0);

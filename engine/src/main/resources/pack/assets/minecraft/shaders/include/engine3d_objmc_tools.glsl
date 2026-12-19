@@ -9,7 +9,7 @@
 #define OBJMC_VERTEX_ID gl_VertexID
 #endif
 
-#include <minecraft:objmc_carrier.glsl>
+#include <minecraft:engine3d_objmc_carrier.glsl>
 
 #define PI 3.1415926535897932
 

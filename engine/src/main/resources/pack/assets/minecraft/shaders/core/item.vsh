@@ -44,14 +44,14 @@ layout(location = 13) flat out int noshadow;
 layout(location = 14) out vec2 texCoordGlint;
 #endif
 
-#include <minecraft:objmc_tools.glsl>
+#include <minecraft:engine3d_objmc_tools.glsl>
 #define OC_REPEATED_ITEM_CARRIER
 #ifdef VULKAN
 #define OBJMC_INSTANCE_ID gl_InstanceIndex
 #else
 #define OBJMC_INSTANCE_ID gl_InstanceID
 #endif
-#include <minecraft:objmc_mesh_carrier.glsl>
+#include <minecraft:engine3d_objmc_mesh_carrier.glsl>
 
 layout(location = 15) out float ocCarrierFailure;
 
@@ -83,7 +83,7 @@ void main() {
 #endif
 
     #define ENTITY
-    #include <minecraft:objmc_main.glsl>
+    #include <minecraft:engine3d_objmc_main.glsl>
 
     gl_Position = ProjMat * ModelViewMat * vec4(Pos, 1.0);
     sphericalVertexDistance = fog_spherical_distance(Pos);

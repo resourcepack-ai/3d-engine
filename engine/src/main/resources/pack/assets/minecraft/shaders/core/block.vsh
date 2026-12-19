@@ -29,7 +29,7 @@ layout(location = 7) out float transition;
 layout(location = 8) flat out int isCustom;
 layout(location = 9) flat out int noshadow;
 
-#include <minecraft:objmc_tools.glsl>
+#include <minecraft:engine3d_objmc_tools.glsl>
 
 void main() {
     Pos = Position + ModelOffset;
@@ -45,7 +45,7 @@ void main() {
 #endif
 
     #define BLOCK
-    #include <minecraft:objmc_main.glsl>
+    #include <minecraft:engine3d_objmc_main.glsl>
 
     gl_Position = ProjMat * ModelViewMat * vec4(Pos, 1.0);
     sphericalVertexDistance = fog_spherical_distance(Pos);

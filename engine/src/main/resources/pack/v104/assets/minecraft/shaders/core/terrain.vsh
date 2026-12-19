@@ -43,7 +43,7 @@ layout(location = 8) flat out int isCustom;
 layout(location = 9) flat out int noshadow;
 layout(location = 10) out float chunkVisibility;
 
-#include <minecraft:objmc_tools.glsl>
+#include <minecraft:engine3d_objmc_tools.glsl>
 
 vec3 unpackPosition(int packed) {
     return vec3((packed & 0xFF) - 7, ((packed >> 8) & 0xFF) - 7, ((packed >> 16) & 0xFF) - 7) / 15.0f;
@@ -104,7 +104,7 @@ void main() {
 #endif
 
     #define BLOCK
-    #include <minecraft:objmc_main.glsl>
+    #include <minecraft:engine3d_objmc_main.glsl>
 
     gl_Position = ProjMat * ModelViewMat * vec4(Pos, 1.0);
     sphericalVertexDistance = fog_spherical_distance(Pos);
