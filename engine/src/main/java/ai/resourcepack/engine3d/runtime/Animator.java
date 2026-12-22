@@ -42,6 +42,8 @@ final class Animator {
     private Manifest.Pair pair;
     private Manifest.Range range;
     private long transitionStart;
+    /** The game time of the last tick. */
+    private long last;
     private String shownModel;
     private int shownColour = -1;
     /** The head's own display, when the head turns on its own; null otherwise. */
@@ -75,6 +77,11 @@ final class Animator {
 
     /** Called every tick with the state wanted. */
     void tick(String desired, long now) {
+        // Each world has a clock of its own: a model carried into one whose
+        // clock is behind starts again on it, or a transition that began
+        // "later" would be waited for until that clock caught up.
+        if (now < last) startLoop(toward != null ? toward : state, now);
+        last = now;
         if (toward != null) {
             if (now < transitionStart + range.length) return;
             startLoop(toward, now);
@@ -124,7 +131,7 @@ final class Animator {
         boolean loop;
         if (toward != null) {
             m = manifest.models.get(pair.model);
-            frame = Math.min(range.start + (now - transitionStart), m.frames - 1);
+            frame = Math.min(range.start + Math.max(0, now - transitionStart), m.frames - 1);
             loop = false;
         } else {
             Manifest.State s = manifest.states.get(state);
