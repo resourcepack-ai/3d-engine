@@ -172,7 +172,6 @@ problems:
   no-json: "{file} has no JSON chunk"
   outside-folder: "A file outside the model's folder is referenced: {file}"
   accessor-type: "Unsupported accessor type {type}"
-  accessor-sparse: "Sparse accessors are not supported"
   component-type: "Unsupported component type {type}"
   image-empty: "Image {image} has no data"
   no-faces: "No faces in this file"

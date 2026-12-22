@@ -57,8 +57,43 @@ public final class Rig {
     public record Clip(String name, double length, List<Channel> channels) {
     }
 
-    /** A material, as the atlas needs it: an image (or none) and a colour factor. */
-    public record Material(byte[] image, double[] factor) {
+    /**
+     * A material, as the atlas needs it: an image (or none), a colour factor,
+     * whether a UV past the image's edge stays on the edge (per axis) rather
+     * than starting the image again, and the alpha below which the image is a
+     * hole (0 = none: it is solid all over).
+     */
+    public record Material(byte[] image, double[] factor, boolean clampU, boolean clampV, double cutoff) {
+        public Material(byte[] image, double[] factor) {
+            this(image, factor, false, false, 0);
+        }
+    }
+
+    /** Which of a mesh's UV sets a texture reads, and how it moves them (KHR_texture_transform). */
+    private record UvMap(int set, double[] offset, double[] scale, double rotation) {
+        static final UvMap PLAIN = new UvMap(0, new double[]{0, 0}, new double[]{1, 1}, 0);
+
+        static UvMap of(JsonObject texture) {
+            JsonObject t = extension(texture, "KHR_texture_transform");
+            int set = Gltf.integer(t, "texCoord", Gltf.integer(texture, "texCoord", 0));
+            double rotation = t != null && t.has("rotation") ? t.get("rotation").getAsDouble() : 0;
+            return new UvMap(set, Gltf.doubles(t, "offset", 0, 0), Gltf.doubles(t, "scale", 1, 1), rotation);
+        }
+
+        double[] at(double u, double v) {
+            double x = u * scale[0], y = v * scale[1];
+            if (rotation == 0) return new double[]{x + offset[0], y + offset[1]};
+            double cos = Math.cos(rotation), sin = Math.sin(rotation);
+            return new double[]{x * cos + y * sin + offset[0], -x * sin + y * cos + offset[1]};
+        }
+    }
+
+    private static JsonObject extension(JsonObject o, String name) {
+        return o != null && o.has("extensions") && o.getAsJsonObject("extensions").has(name) ? o.getAsJsonObject("extensions").getAsJsonObject(name) : null;
+    }
+
+    private static JsonObject child(JsonObject o, String name) {
+        return o != null && o.has(name) ? o.getAsJsonObject(name) : null;
     }
 
     public final List<Vert> verts = new ArrayList<>();
@@ -132,22 +167,48 @@ public final class Rig {
 
         // Materials: the base colour image and factor.
         Map<Integer, byte[]> images = new HashMap<>();
+        List<UvMap> uvMaps = new ArrayList<>();
         for (JsonElement me : g.arr("materials")) {
-            JsonObject pbr = me.getAsJsonObject().has("pbrMetallicRoughness") ? me.getAsJsonObject().getAsJsonObject("pbrMetallicRoughness") : null;
+            JsonObject material = me.getAsJsonObject();
+            JsonObject pbr = child(material, "pbrMetallicRoughness");
             double[] factor = Gltf.doubles(pbr, "baseColorFactor", 1, 1, 1, 1);
+            JsonObject colour = child(pbr, "baseColorTexture");
+            // Older Sketchfab downloads keep the colour in this extension instead.
+            JsonObject gloss = extension(material, "KHR_materials_pbrSpecularGlossiness");
+            if (colour == null && gloss != null) {
+                factor = Gltf.doubles(gloss, "diffuseFactor", 1, 1, 1, 1);
+                colour = child(gloss, "diffuseTexture");
+            }
+            // A shadeless look is often made as a black surface that glows with its picture.
+            if (colour == null && material.has("emissiveTexture") && factor[0] + factor[1] + factor[2] < 0.01) {
+                factor = Gltf.doubles(material, "emissiveFactor", 1, 1, 1);
+                colour = child(material, "emissiveTexture");
+            }
             byte[] image = null;
-            if (pbr != null && pbr.has("baseColorTexture")) {
-                int tex = pbr.getAsJsonObject("baseColorTexture").get("index").getAsInt();
-                JsonObject t = g.get("textures", tex);
+            boolean clampU = false, clampV = false;
+            // Holes, not see-through: a leaf's outline is cut out, and glass is drawn solid.
+            String alpha = material.has("alphaMode") ? material.get("alphaMode").getAsString() : "OPAQUE";
+            double cutoff = alpha.equals("MASK") ? (material.has("alphaCutoff") ? material.get("alphaCutoff").getAsDouble() : 0.5) : alpha.equals("BLEND") ? 0.1 : 0;
+            uvMaps.add(colour == null ? UvMap.PLAIN : UvMap.of(colour));
+            if (colour != null) {
+                JsonObject t = g.get("textures", colour.get("index").getAsInt());
+                if (t.has("sampler")) {
+                    JsonObject sampler = g.get("samplers", t.get("sampler").getAsInt());
+                    clampU = Gltf.integer(sampler, "wrapS", 10497) == 33071;
+                    clampV = Gltf.integer(sampler, "wrapT", 10497) == 33071;
+                }
                 if (t.has("source")) {
                     int src = t.get("source").getAsInt();
                     if (!images.containsKey(src)) images.put(src, g.image(src));
                     image = images.get(src);
                 }
             }
-            rig.materials.add(new Material(image, factor));
+            rig.materials.add(new Material(image, factor, clampU, clampV, cutoff));
         }
-        if (rig.materials.isEmpty()) rig.materials.add(new Material(null, new double[]{0.8, 0.8, 0.8, 1}));
+        if (rig.materials.isEmpty()) {
+            rig.materials.add(new Material(null, new double[]{0.8, 0.8, 0.8, 1}));
+            uvMaps.add(UvMap.PLAIN);
+        }
 
         // Slots, then vertices.
         List<Integer> slotNode = new ArrayList<>();
@@ -180,15 +241,17 @@ public final class Rig {
                 if (mode != 4) continue;
                 JsonObject at = prim.getAsJsonObject("attributes");
                 double[][] p = g.accessor(at.get("POSITION").getAsInt());
-                double[][] uv = at.has("TEXCOORD_0") ? g.accessor(at.get("TEXCOORD_0").getAsInt()) : null;
                 double[][] j = skinned && at.has("JOINTS_0") ? g.accessor(at.get("JOINTS_0").getAsInt()) : null;
                 double[][] w = skinned && at.has("WEIGHTS_0") ? g.accessor(at.get("WEIGHTS_0").getAsInt()) : null;
                 int material = Gltf.integer(prim, "material", 0);
                 if (material >= rig.materials.size()) material = 0;
+                UvMap map = uvMaps.get(material);
+                String set = "TEXCOORD_" + map.set();
+                double[][] uv = at.has(set) ? g.accessor(at.get(set).getAsInt()) : null;
                 int base = rig.verts.size();
                 for (int k = 0; k < p.length; k++) {
                     Vert v = new Vert();
-                    v.uv = uv != null ? new double[]{uv[k][0], uv[k][1]} : new double[]{0.5, 0.5};
+                    v.uv = uv != null ? map.at(uv[k][0], uv[k][1]) : new double[]{0.5, 0.5};
                     v.material = material;
                     if (j != null && w != null) {
                         v.pos = p[k];

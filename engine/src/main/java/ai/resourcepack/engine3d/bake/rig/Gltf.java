@@ -19,8 +19,8 @@ import java.util.List;
 /**
  * A glTF 2.0 file, .glb or .gltf (with its .bin and images beside it, or
  * embedded as data URIs): the JSON, and every accessor read out as rows of
- * doubles. Morph targets, sparse accessors and compression extensions
- * (Draco, meshopt) are not supported; a file using them says so.
+ * doubles. Morph targets are ignored, and compression extensions (Draco,
+ * meshopt) are not supported; a file using them says so.
  */
 public final class Gltf {
 
@@ -128,10 +128,23 @@ public final class Gltf {
         int n = components(a.get("type").getAsString());
         int ct = a.get("componentType").getAsInt();
         boolean normalized = a.has("normalized") && a.get("normalized").getAsBoolean();
+        double[][] out = a.has("bufferView")
+                ? read(a.get("bufferView").getAsInt(), integer(a, "byteOffset", 0), count, n, ct, normalized) : new double[count][n];
+        // Sparse: the rows above (or zeros), some of them replaced.
+        if (a.has("sparse")) {
+            JsonObject sparse = a.getAsJsonObject("sparse"), indices = sparse.getAsJsonObject("indices"), values = sparse.getAsJsonObject("values");
+            int some = sparse.get("count").getAsInt();
+            double[][] at = read(indices.get("bufferView").getAsInt(), integer(indices, "byteOffset", 0), some, 1, indices.get("componentType").getAsInt(), false);
+            double[][] rows = read(values.get("bufferView").getAsInt(), integer(values, "byteOffset", 0), some, n, ct, normalized);
+            for (int k = 0; k < some; k++) out[(int) at[k][0]] = rows[k];
+        }
+        return out;
+    }
+
+    /** {@code count} rows of {@code n} components of type {@code ct}, from a buffer view. */
+    private double[][] read(int view, int offset, int count, int n, int ct, boolean normalized) {
         double[][] out = new double[count][n];
-        if (a.has("sparse")) throw new IllegalArgumentException(Messages.problem("accessor-sparse"));
-        if (!a.has("bufferView")) return out;
-        JsonObject bv = get("bufferViews", a.get("bufferView").getAsInt());
+        JsonObject bv = get("bufferViews", view);
         ByteBuffer buf = buffers.get(bv.get("buffer").getAsInt());
         int size = switch (ct) {
             case 5120, 5121 -> 1;
@@ -139,7 +152,7 @@ public final class Gltf {
             default -> 4;
         };
         int stride = integer(bv, "byteStride", size * n);
-        int base = integer(bv, "byteOffset", 0) + integer(a, "byteOffset", 0);
+        int base = integer(bv, "byteOffset", 0) + offset;
         for (int k = 0; k < count; k++) {
             for (int c = 0; c < n; c++) {
                 int o = base + k * stride + c * size;
