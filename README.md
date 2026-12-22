@@ -66,7 +66,7 @@ Each has its own permission (below), all op by default. Look at a placed model t
 | `/3d info [model]` | Size, states, points, seats, hitboxes, and what it costs the client |
 | `/3d quality [model] [triangles\|reset] [texture width]` | How much detail a model keeps: shows the settings, or sets one model's and re-bakes |
 | `/3d effect <name> [size]` | Puts down a shader effect from `effects/` |
-| `/3d reload` | Re-reads `config.yml`, re-bakes the folder and re-sends the pack |
+| `/3d reload` | Re-reads `config.yml` and `messages.yml`, re-bakes the folder and re-sends the pack |
 | `/3d pack` | Re-sends you the pack |
 
 Right-clicking a model with seats sits you in the nearest free one. Sneak to
@@ -110,7 +110,9 @@ does not also let them put down any model they like.
 largest detail a model keeps (`quality.*`, see below), and a height offset for
 seated riders. Edit it and run `/3d reload` and it takes effect, except for
 `pack.host`, `pack.port` and `pack.bind`, which the pack server only reads when
-the server starts (the reload says so when one of them has changed). Two
+the server starts (the reload says so when one of them has changed).
+`messages.yml` beside it holds everything the plugin says, to translate or
+reword; an update adds its new lines and leaves yours alone. Two
 switches concern what the plugin connects to:
 
 - **`update-check: true`** asks SpigotMC as the server starts whether a newer

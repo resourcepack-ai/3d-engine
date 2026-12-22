@@ -1,7 +1,6 @@
 package ai.resourcepack.engine3d.runtime;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * Which permission each {@code /3d} subcommand needs. Kept apart from
@@ -17,14 +16,6 @@ final class CommandPermissions {
 
     /** Every subcommand of {@code /3d}, in the order help and tab-completion show them. */
     static final List<String> SUBS = List.of("list", "place", "give", "remove", "scale", "rotate", "state", "sit", "info", "quality", "effect", "reload", "pack");
-
-    /** What each subcommand takes, for the help line. */
-    static final Map<String, String> USAGE = Map.ofEntries(
-            Map.entry("list", "list"), Map.entry("place", "place <model> [scale]"), Map.entry("give", "give <model> [player]"),
-            Map.entry("remove", "remove"), Map.entry("scale", "scale <n>"), Map.entry("rotate", "rotate <deg>"),
-            Map.entry("state", "state <state>"), Map.entry("sit", "sit [seat]"), Map.entry("info", "info [model]"),
-            Map.entry("quality", "quality [model] [triangles|reset] [texture width]"), Map.entry("effect", "effect <name> [size]"),
-            Map.entry("reload", "reload"), Map.entry("pack", "pack"));
 
     private CommandPermissions() {
     }

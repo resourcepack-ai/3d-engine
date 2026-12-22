@@ -1,5 +1,6 @@
 package ai.resourcepack.engine3d.runtime;
 
+import ai.resourcepack.engine3d.text.Messages;
 import ai.resourcepack.engine3d.bake.Baker;
 import ai.resourcepack.engine3d.bake.Manifest;
 import ai.resourcepack.engine3d.bake.ObjCubed;
@@ -77,7 +78,7 @@ final class Registry {
             try {
                 spec = Spec.parse(text);
             } catch (RuntimeException e) {
-                log.warning(folder.relativize(yml) + " is not valid YAML: " + e.getMessage());
+                log.warning(Messages.console("bad-yaml", "file", folder.relativize(yml), "error", e.getMessage()));
                 spec = new Spec();
             }
             specs.put(f, spec);
@@ -92,7 +93,7 @@ final class Registry {
             if (sources.contains(f.normalize())) continue;
             String name = nameOf(f);
             if (models.containsKey(name)) {
-                errors.add(name + ": two files have this name; " + folder.relativize(f) + " is skipped");
+                errors.add(Messages.problem("same-name", "model", name, "file", folder.relativize(f)));
                 continue;
             }
             Spec spec = specs.get(f);
@@ -126,13 +127,13 @@ final class Registry {
                                 Files.writeString(dir.resolve(e.getKey() + "@" + slot + ".json"), r.slotModel(tex, slot, spec.item.get(slot)));
                     }
                     Files.writeString(mf, manifest.toJson());
-                    log.info(String.format("Baked %s in %.1fs", name, (System.nanoTime() - t0) / 1e9));
+                    log.info(Messages.console("baked", "model", name, "seconds", String.format("%.1f", (System.nanoTime() - t0) / 1e9)));
                 }
                 models.put(name, new LoadedModel(manifest, spec));
                 entries.add(new PackBuilder.Entry(name, dir, manifest));
             } catch (Exception e) {
                 errors.add(name + ": " + e.getMessage());
-                log.warning("Couldn't bake " + folder.relativize(f) + ": " + e);
+                log.warning(Messages.console("not-baked", "file", folder.relativize(f), "error", e));
             }
         }
         return new Loaded(models, entries, errors);
@@ -165,10 +166,10 @@ final class Registry {
                     }
                 }
             } catch (IOException e) {
-                log.warning("Couldn't unpack " + folder.relativize(zip) + ": " + e.getMessage());
+                log.warning(Messages.console("not-unpacked", "file", folder.relativize(zip), "error", e.getMessage()));
                 continue;
             }
-            log.info("Unpacked " + folder.relativize(zip) + " (" + count + " files)");
+            log.info(Messages.console("unpacked", "file", folder.relativize(zip), "count", count));
         }
     }
 

@@ -1,5 +1,6 @@
 package ai.resourcepack.engine3d.runtime;
 
+import ai.resourcepack.engine3d.text.Messages;
 import ai.resourcepack.common.host.PackUploader;
 import ai.resourcepack.engine3d.api.Model;
 import ai.resourcepack.engine3d.api.ModelInstance;
@@ -102,7 +103,7 @@ public final class Engine implements Listener {
         try {
             Files.createDirectories(folder);
         } catch (Exception e) {
-            plugin.getLogger().warning("Couldn't make the models folder: " + e.getMessage());
+            plugin.getLogger().warning(Messages.console("no-models-folder", "error", e.getMessage()));
         }
         String mode = hostMode(c);
         uploading = mode.equals("upload");
@@ -126,7 +127,7 @@ public final class Engine implements Listener {
             try {
                 server = new PackServer(startedBind, startedPort);
             } catch (Exception e) {
-                plugin.getLogger().severe("Couldn't serve the pack on port " + startedPort + " (" + e.getMessage() + "); set pack.port to a free one");
+                plugin.getLogger().severe(Messages.console("pack-not-served", "port", startedPort, "error", e.getMessage()));
             }
         }
         packUrl = packUrl(c, true);
@@ -165,7 +166,7 @@ public final class Engine implements Listener {
 
     void reload(CommandSender to) {
         if (loading) {
-            to.sendMessage("3D Engine is already baking.");
+            Messages.tell(to, "already-baking");
             return;
         }
         loading = true;
@@ -183,10 +184,10 @@ public final class Engine implements Listener {
                 Files.write(plugin.getDataFolder().toPath().resolve("pack.zip"), built.zip());
                 Bukkit.getScheduler().runTask(plugin, () -> finishLoad(loaded, linked, built, to));
             } catch (Exception e) {
-                plugin.getLogger().log(Level.SEVERE, "Loading models failed", e);
+                plugin.getLogger().log(Level.SEVERE, Messages.console("loading-failed"), e);
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     loading = false;
-                    to.sendMessage("3D Engine: loading failed, see the console: " + e.getMessage());
+                    Messages.tell(to, "load-failed", "error", e.getMessage());
                 });
             }
         });
@@ -220,15 +221,14 @@ public final class Engine implements Listener {
         if (changed && plugin.getConfig().getBoolean("pack.send", true)) for (Player p : Bukkit.getOnlinePlayers()) send(p);
         ready = true;
         loading = false;
-        to.sendMessage(String.format("3D Engine: %d model%s and %d effect%s ready%s (pack %.1f MB)", models.size(), models.size() == 1 ? "" : "s",
-                linked.index().size(), linked.index().size() == 1 ? "" : "s",
-                lastErrors.isEmpty() ? "" : ", " + lastErrors.size() + " failed", built.zip().length / 1048576.0));
-        for (String e : lastErrors) to.sendMessage("  " + e);
+        Messages.tell(to, lastErrors.isEmpty() ? "ready" : "ready-some-failed", "models", models.size(), "effects", linked.index().size(),
+                "failed", lastErrors.size(), "size", String.format("%.1f", built.zip().length / 1048576.0));
+        for (String e : lastErrors) Messages.tell(to, "ready-failed-line", "problem", e);
         for (Runnable r : new ArrayList<>(readyTasks)) {
             try {
                 r.run();
             } catch (Exception e) {
-                plugin.getLogger().log(Level.WARNING, "A ready task failed", e);
+                plugin.getLogger().log(Level.WARNING, Messages.console("ready-task-failed"), e);
             }
         }
     }
@@ -258,7 +258,7 @@ public final class Engine implements Listener {
             hosted = p.hex();
             if (wasFailing) {
                 failed = null;
-                plugin.getLogger().info("The pack is on packs.resourcepack.ai now: players are sent it from there.");
+                plugin.getLogger().info(Messages.console("pack-uploaded"));
             }
             if (first && !wasFailing) sendAllLater(p);
         } catch (InterruptedException e) {
@@ -271,20 +271,17 @@ public final class Engine implements Listener {
                     try {
                         server = new PackServer(startedBind, startedPort);
                     } catch (Exception bind) {
-                        plugin.getLogger().severe("Couldn't put the pack on packs.resourcepack.ai (" + e.getMessage() + "), nor serve it on port "
-                                + startedPort + " (" + bind.getMessage() + "), so players are not sent it. The upload is tried again every "
-                                + PackUploader.TOUCH_HOURS + " hours.");
+                        plugin.getLogger().severe(Messages.console("pack-nowhere", "error", e.getMessage(), "port", startedPort,
+                                "why", bind.getMessage(), "hours", PackUploader.TOUCH_HOURS));
                         return;
                     }
                 }
                 server.serve(p);
                 // Too big is not going to change on a retry: say what to do instead.
                 plugin.getLogger().warning(p.zip().length > PackUploader.MAX_BYTES
-                        ? "The pack is " + (p.zip().length / 1048576) + " MB, and packs.resourcepack.ai takes at most " + (PackUploader.MAX_BYTES / 1048576)
-                                + " MB, so this server serves it as " + packUrl + ". Set pack.url to the address players reach port " + startedPort
-                                + " on, or make the pack smaller with /3d quality."
-                        : "Couldn't put the pack on packs.resourcepack.ai (" + e.getMessage() + "), so this server serves it as "
-                                + packUrl + " meanwhile. The upload is tried again every " + PackUploader.TOUCH_HOURS + " hours.");
+                        ? Messages.console("pack-too-big", "size", p.zip().length / 1048576, "most", PackUploader.MAX_BYTES / 1048576,
+                                "url", packUrl, "port", startedPort)
+                        : Messages.console("pack-not-uploaded", "error", e.getMessage(), "url", packUrl, "hours", PackUploader.TOUCH_HOURS));
                 sendAll(p);
             });
         }
@@ -313,7 +310,7 @@ public final class Engine implements Listener {
             String ip = Bukkit.getIp().isBlank() ? "127.0.0.1" : Bukkit.getIp();
             url = "http://" + ip + ":" + startedPort;
             if (warn && server != null)
-                plugin.getLogger().warning("pack.url isn't set, so players are sent " + url + ": set it to the address players reach this server's port " + startedPort + " on");
+                plugin.getLogger().warning(Messages.console("no-pack-url", "url", url, "port", startedPort));
         }
         return url.replaceAll("/+$", "");
     }
@@ -340,8 +337,8 @@ public final class Engine implements Listener {
             check.load(file);
         } catch (java.io.IOException | InvalidConfigurationException e) {
             String why = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage().lines().findFirst().orElse("");
-            plugin.getLogger().warning("config.yml can't be read, so the settings already loaded stay: " + e.getMessage());
-            to.sendMessage("3D Engine: config.yml can't be read (" + why + "), so the settings already loaded stay. Fix it and run /3d reload.");
+            plugin.getLogger().warning(Messages.console("config-unreadable", "error", e.getMessage()));
+            Messages.tell(to, "config-not-read", "error", why);
             return false;
         }
         plugin.reloadConfig();
@@ -354,7 +351,7 @@ public final class Engine implements Listener {
         if (c.getInt("pack.port", 8163) != startedPort) restart.add("pack.port");
         if (!java.util.Objects.equals(c.getString("pack.bind", ""), startedBind)) restart.add("pack.bind");
         if (!restart.isEmpty())
-            to.sendMessage("3D Engine: " + String.join(", ", restart) + " changed, and the pack server only picks that up when the server restarts.");
+            Messages.tell(to, "needs-restart", "settings", String.join(", ", restart));
         return true;
     }
 
@@ -380,7 +377,7 @@ public final class Engine implements Listener {
      */
     void setQuality(String model, int triangles, int textureWidth, CommandSender to) {
         if (!rereadConfig(to)) {
-            to.sendMessage("3D Engine: " + model + "'s quality wasn't saved, so the file isn't overwritten.");
+            Messages.tell(to, "quality-not-saved", "model", model);
             return;
         }
         String key = "quality.models." + model.replace('.', ':');
@@ -579,7 +576,7 @@ public final class Engine implements Listener {
                 if (t.getEntityClass() != null && Mob.class.isAssignableFrom(t.getEntityClass())) return t;
             } catch (IllegalArgumentException ignored) {
             }
-            plugin.getLogger().warning(i.model.name() + ": drive brain " + d.brain + " is not a mob; picking one by size");
+            plugin.getLogger().warning(Messages.console("bad-brain", "model", i.model.name(), "brain", d.brain));
         }
         double w = i.model.radius() * 2 * i.scale(), h = i.model.height() * i.scale();
         return w <= 0.9 && h <= 1.0 ? EntityType.WOLF : EntityType.HORSE;

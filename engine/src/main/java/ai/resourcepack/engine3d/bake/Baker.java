@@ -1,5 +1,6 @@
 package ai.resourcepack.engine3d.bake;
 
+import ai.resourcepack.engine3d.text.Messages;
 import ai.resourcepack.engine3d.bake.mesh.Atlas;
 import ai.resourcepack.engine3d.bake.mesh.Mat;
 import ai.resourcepack.engine3d.bake.mesh.Quads;
@@ -70,8 +71,8 @@ public final class Baker {
         Rig rig = load(file);
         if (spec.animationsFrom != null) {
             Path other = file.getParent().resolve(spec.animationsFrom).normalize();
-            if (!other.startsWith(file.getParent())) throw new IOException("animations-from must be beside the model");
-            if (!Files.exists(other)) throw new IOException("animations-from: no file " + spec.animationsFrom);
+            if (!other.startsWith(file.getParent())) throw new IOException(Messages.problem("animations-from-elsewhere"));
+            if (!Files.exists(other)) throw new IOException(Messages.problem("animations-from-missing", "file", spec.animationsFrom));
             retarget(rig, load(other), spec.retargetTranslate);
         }
         return new Baker(rig, spec, log).run(name);
@@ -139,7 +140,7 @@ public final class Baker {
         // bone): those vertices borrow the weights of their nearest neighbour.
         for (String dead : spec.rebind) {
             int node = rig.node(dead);
-            if (node < 0) throw new IOException("rebind: no bone called " + dead);
+            if (node < 0) throw new IOException(Messages.problem("rebind-no-bone", "bone", dead));
             rebind(node, restAll);
         }
 
@@ -171,7 +172,7 @@ public final class Baker {
         for (var e : states.entrySet()) {
             String clip = e.getValue().clip;
             if (clip != null && rig.clip(clip) == null)
-                throw new IOException("state " + e.getKey() + ": no clip called " + clip + " (have " + clipNames() + ")");
+                throw new IOException(Messages.problem("state-no-clip", "state", e.getKey(), "clip", clip, "clips", clipNames()));
         }
 
         // Parts the spec leaves out go before anything measures the model.
@@ -183,7 +184,7 @@ public final class Baker {
                 for (int k = 0; k < 3; k++) if (!gone[owner(t[k])]) return false;
                 return true;
             });
-            if (rig.tris.isEmpty()) throw new IOException("hide: that leaves nothing");
+            if (rig.tris.isEmpty()) throw new IOException(Messages.problem("hide-everything"));
             Set<Integer> used = new LinkedHashSet<>();
             for (int[] t : rig.tris) for (int k = 0; k < 3; k++) used.add(t[k]);
             hidden = new boolean[restAll.length];
@@ -207,7 +208,7 @@ public final class Baker {
         double[][] restKept = new double[keep.length][];
         for (int i = 0; i < keep.length; i++) restKept[i] = restAll[keep[i]];
         int[][] faces = Quads.build(local, restKept);
-        log.accept(String.format("%s: %d triangles -> %d (%d faces), %d vertices", name, before, tris.size(), faces.length, keep.length));
+        log.accept(Messages.console("bake-triangles", "model", name, "before", before, "after", tris.size(), "faces", faces.length, "vertices", keep.length));
 
         // Placement: centred, feet on the entity's, facing its way, sized.
         double[][] standing = kept(rig.positions(stateLocals(new Spec.State(), 0)), keep);
@@ -260,7 +261,7 @@ public final class Baker {
         // A head that turns on its own is drawn apart from the body, on its neck.
         int[][] bodyFaces = faces, headFaces = null;
         if (spec.look != null && spec.look.bone != null) {
-            if (spec.item != null) log.accept(name + ": look is ignored on a held item");
+            if (spec.item != null) log.accept(Messages.console("bake-no-look", "model", name));
             else {
                 int head = bone(spec.look.bone);
                 double[] share = headShare(headNodes(head, restAll, name), keep);
@@ -270,19 +271,19 @@ public final class Baker {
                     for (int v : f) w += share[v];
                     (w / f.length >= 0.5 ? top : body).add(f);
                 }
-                if (top.isEmpty()) throw new IOException("look: nothing hangs off " + spec.look.bone);
-                if (body.isEmpty()) throw new IOException("look: everything hangs off " + spec.look.bone + "; pick the head's bone");
+                if (top.isEmpty()) throw new IOException(Messages.problem("look-nothing", "bone", spec.look.bone));
+                if (body.isEmpty()) throw new IOException(Messages.problem("look-everything", "bone", spec.look.bone));
                 bodyFaces = body.toArray(new int[0][]);
                 headFaces = top.toArray(new int[0][]);
                 manifest.lookBone = spec.look.bone;
                 points.put(Manifest.LOOK_PIVOT, new int[]{head});
                 pointLocal.put(Manifest.LOOK_PIVOT, new double[]{0, 0, 0});
-                log.accept(String.format("%s: head %d faces, body %d", name, headFaces.length, bodyFaces.length));
+                log.accept(Messages.console("bake-head", "model", name, "head", headFaces.length, "body", bodyFaces.length));
             }
         }
         manifest.locomotion = spec.locomotion;
         manifest.defaultState = spec.defaultState != null ? spec.defaultState : states.containsKey("idle") ? "idle" : states.keySet().iterator().next();
-        if (!states.containsKey(manifest.defaultState)) throw new IOException("default-state " + manifest.defaultState + " is not a state");
+        if (!states.containsKey(manifest.defaultState)) throw new IOException(Messages.problem("bad-default-state", "state", manifest.defaultState));
         Map<String, ObjCubed.Result> models = new LinkedHashMap<>();
 
         for (var e : states.entrySet()) {
@@ -314,7 +315,7 @@ public final class Baker {
 
         for (Spec.Transition t : spec.transitions) {
             Spec.State a = states.get(t.from()), b = states.get(t.to());
-            if (a == null || b == null) throw new IOException("transition " + t.from() + " -> " + t.to() + ": no such state");
+            if (a == null || b == null) throw new IOException(Messages.problem("transition-no-state", "from", t.from(), "to", t.to()));
             int frames = Math.max(1, t.frames());
             List<double[][]> strip = new ArrayList<>();
             List<Map<String, double[]>> pts = new ArrayList<>();
@@ -350,7 +351,7 @@ public final class Baker {
         long texels = 0;
         for (ObjCubed.Result r : models.values()) texels += (long) r.width() * r.height();
         manifest.texels = texels;
-        log.accept(String.format("%s: %d game models, %.1f megatexels", name, models.size(), texels / 1e6));
+        log.accept(Messages.console("bake-size", "model", name, "count", models.size(), "megatexels", String.format("%.1f", texels / 1e6)));
         return new Baked(manifest, models);
     }
 
@@ -445,7 +446,7 @@ public final class Baker {
             boolean[] branch = under(bone(extra));
             for (int n = 0; n < set.length; n++) set[n] |= branch[n];
         }
-        if (!joined.isEmpty()) log.accept(name + ": the head also takes " + String.join(", ", joined));
+        if (!joined.isEmpty()) log.accept(Messages.console("bake-head-takes", "model", name, "bones", String.join(", ", joined)));
         return set;
     }
 
@@ -503,7 +504,7 @@ public final class Baker {
 
     private int bone(String name) throws IOException {
         int i = rig.node(name);
-        if (i < 0) throw new IOException("No bone called " + name);
+        if (i < 0) throw new IOException(Messages.problem("no-bone", "bone", name));
         return i;
     }
 
@@ -536,7 +537,7 @@ public final class Baker {
         // A second clip held at one moment: Walk half-way towards Idle is a shuffle.
         if (st.blend != null) {
             Rig.Clip other = rig.clip(st.blend.clip());
-            if (other == null) throw new IOException("blend: no clip called " + st.blend.clip());
+            if (other == null) throw new IOException(Messages.problem("blend-no-clip", "clip", st.blend.clip()));
             local = Rig.blend(local, rig.localPose(other, st.blend.at()), st.blend.weight());
         }
         local = applyPose(local, st.pose);

@@ -1,5 +1,6 @@
 package ai.resourcepack.engine3d.effects;
 
+import ai.resourcepack.engine3d.text.Messages;
 import ai.resourcepack.engine3d.api.EffectInstance;
 import ai.resourcepack.engine3d.api.Particle;
 import ai.resourcepack.engine3d.bake.ObjCubed;
@@ -75,11 +76,11 @@ public final class Effects {
                 String glsl = Files.readString(p);
                 List<String> problems = EffectLinker.problems(glsl);
                 if (!problems.isEmpty()) {
-                    errors.add("effect " + name + ": " + String.join("; ", problems));
+                    errors.add(Messages.problem("effect", "effect", name, "problems", String.join("; ", problems)));
                     continue;
                 }
                 if (effects.size() >= 255) {
-                    errors.add("effect " + name + ": over 255 effects");
+                    errors.add(Messages.problem("effect-too-many", "effect", name));
                     continue;
                 }
                 names.put(name, effects.size());

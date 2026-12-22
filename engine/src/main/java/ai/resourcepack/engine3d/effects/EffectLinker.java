@@ -1,5 +1,6 @@
 package ai.resourcepack.engine3d.effects;
 
+import ai.resourcepack.engine3d.text.Messages;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -61,20 +62,20 @@ public final class EffectLinker {
     public static List<String> problems(String glsl) {
         String text = stripComments(glsl);
         List<String> out = new ArrayList<>();
-        if (Pattern.compile("\\bwhile\\b|\\bdo\\s*\\{").matcher(text).find()) out.add("no while/do loops: use a for with a constant bound");
-        if (Pattern.compile("#\\s*\\w+").matcher(text).find()) out.add("no preprocessor directives: use const values");
-        if (Pattern.compile("\\buniform\\b|\\bsampler\\w*\\b|\\btexture\\w*\\s*\\(").matcher(text).find()) out.add("no uniforms, samplers or textures");
-        if (Pattern.compile("\\bgl_\\w+").matcher(text).find()) out.add("no gl_ built-ins");
-        if (Pattern.compile("\\bmain\\s*\\(").matcher(text).find()) out.add("write object(), not main()");
-        if (Pattern.compile("\\bdiscard\\b").matcher(text).find()) out.add("don't discard: return alpha 0");
+        if (Pattern.compile("\\bwhile\\b|\\bdo\\s*\\{").matcher(text).find()) out.add(Messages.problem("effect-while"));
+        if (Pattern.compile("#\\s*\\w+").matcher(text).find()) out.add(Messages.problem("effect-preprocessor"));
+        if (Pattern.compile("\\buniform\\b|\\bsampler\\w*\\b|\\btexture\\w*\\s*\\(").matcher(text).find()) out.add(Messages.problem("effect-uniforms"));
+        if (Pattern.compile("\\bgl_\\w+").matcher(text).find()) out.add(Messages.problem("effect-builtins"));
+        if (Pattern.compile("\\bmain\\s*\\(").matcher(text).find()) out.add(Messages.problem("effect-main"));
+        if (Pattern.compile("\\bdiscard\\b").matcher(text).find()) out.add(Messages.problem("effect-discard"));
         Matcher loop = Pattern.compile("\\bfor\\s*\\(([^;]*);([^;]*);([^)]*)\\)").matcher(text);
         while (loop.find()) {
             Matcher bound = Pattern.compile("<=?\\s*(\\d+)\\s*$").matcher(loop.group(2).trim());
-            if (!bound.find()) out.add("a loop needs a literal upper bound, like i < 64");
-            else if (Integer.parseInt(bound.group(1)) > 160) out.add("a loop runs more than 160 times");
+            if (!bound.find()) out.add(Messages.problem("effect-loop-bound"));
+            else if (Integer.parseInt(bound.group(1)) > 160) out.add(Messages.problem("effect-loop-long"));
         }
-        if (!Pattern.compile("\\bvec4\\s+object\\s*\\(").matcher(text).find()) out.add("there's no vec4 object(...) function");
-        if (text.length() > 20000) out.add("the source is over 20,000 characters");
+        if (!Pattern.compile("\\bvec4\\s+object\\s*\\(").matcher(text).find()) out.add(Messages.problem("effect-no-object"));
+        if (text.length() > 20000) out.add(Messages.problem("effect-too-long"));
         return out;
     }
 

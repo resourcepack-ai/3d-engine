@@ -1,5 +1,6 @@
 package ai.resourcepack.engine3d.pack;
 
+import ai.resourcepack.engine3d.text.Messages;
 import ai.resourcepack.engine3d.bake.Manifest;
 
 import java.io.ByteArrayOutputStream;
@@ -77,7 +78,7 @@ public final class PackBuilder {
             for (Path f : (Iterable<Path>) walk.filter(Files::isRegularFile)::iterator) {
                 String name = dir.relativize(f).toString().replace(java.io.File.separatorChar, '/');
                 if (name.equals("pack.mcmeta") || name.equals("pack.png")) {
-                    log.warning("pack/" + name + " is left out: the engine writes its own.");
+                    log.warning(Messages.console("pack-file-left-out", "file", name));
                     continue;
                 }
                 out.put(name, Files.readAllBytes(f));

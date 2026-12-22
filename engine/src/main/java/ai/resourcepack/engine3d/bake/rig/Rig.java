@@ -1,5 +1,6 @@
 package ai.resourcepack.engine3d.bake.rig;
 
+import ai.resourcepack.engine3d.text.Messages;
 import ai.resourcepack.engine3d.bake.mesh.Mat;
 
 import com.google.gson.JsonElement;
@@ -214,7 +215,7 @@ public final class Rig {
                 }
             }
         }
-        if (rig.tris.isEmpty()) throw new IOException("No triangles in this file");
+        if (rig.tris.isEmpty()) throw new IOException(Messages.problem("no-triangles"));
         rig.slotNode = slotNode.stream().mapToInt(Integer::intValue).toArray();
         rig.slotBind = slotBind.toArray(new double[0][]);
 

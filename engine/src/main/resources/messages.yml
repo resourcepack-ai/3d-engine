@@ -1,0 +1,235 @@
+# Everything 3D Engine says, to translate or reword.
+#
+# Change the text in quotes, then run /3d reload.
+#
+#   {name}               A value the plugin fills in. Move it, repeat it or
+#                        leave it out, but keep its spelling.
+#   {count:item|items}   Picks a word by the number: "1 item", "2 items". Three
+#                        words are one, few and many, for Russian and the like.
+#   &a  &c  &f           Colors, everywhere but the console section.
+#
+# An empty message ("") is not sent to chat at all. Start a line over by
+# deleting it: whatever is missing here is said in English.
+#
+# When an update adds or rewords messages this file gains them, and every line
+# you changed stays as you wrote it. Comments you add are not carried over; the
+# old file is kept as messages.yml.old.
+
+# {prefix} in any message is this.
+prefix: "&b3D &7"
+
+# ======================================================================
+# CHAT
+# ======================================================================
+commands:
+
+  # Permissions. {permission} is the one that is missing.
+  no-permission: "{prefix}&cYou need {permission} for that."
+  no-permission-others: "{prefix}&cYou need {permission} to give to somebody else."
+  no-permission-place: "{prefix}&cYou need {permission} to place models."
+  no-permission-at-all: "{prefix}&cYou don't have permission to use /3d."
+  players-only: "{prefix}Only a player can do that."
+
+  # Help. {usage} is one of the usage section, {commands} all of the help section
+  # that they may run.
+  help: "{prefix}/3d {commands}"
+  help-look: "{prefix}Look at a placed model to remove, scale, rotate or animate it."
+  usage: "{prefix}Usage: {usage}"
+
+  # Models: /3d list, place, give, remove, scale, state, sit
+  no-models: "{prefix}No models yet. Put .glb, .gltf or .obj files in {folder}/models and run /3d reload."
+  model-line: "{prefix}{model}  {height} blocks tall  states: {states}"
+  model-failed: "{prefix}failed: {problem}"
+  no-such-model: "{prefix}No model called {name}. /3d list shows them."
+  look-at-a-block: "{prefix}Look at a block to place it on."
+  look-at-a-model: "{prefix}Look at a model first."
+  placed: "{prefix}Placed {model}."
+  removed: "{prefix}Removed {model}."
+  scaled: "{prefix}{model} at scale {scale}."
+  no-such-state: "{prefix}{model} has no state {state}: {states}"
+  no-seats: "{prefix}{model} has no seats."
+  no-free-seat: "{prefix}No free seat."
+  no-free-seat-called: "{prefix}No free seat called {seat}."
+  gave: "{prefix}Gave {player} a {model}: right-click a block to place it."
+  model-gone: "{prefix}That model isn't loaded any more."
+
+  # The item /3d give hands out
+  item-name: "&b{model}"
+  item-lore: "&7Right-click a block to place"
+
+  # /3d info
+  info: "{prefix}{model}: {height} tall, {width} wide; states {states}; points {points}; {count} game {count:model|models}, {megatexels} megatexels"
+  info-seats: "{prefix}Seats: {seats}"
+  info-seats-driven: "{prefix}Seats: {seats} (drivable from {driver})"
+  info-looks-not: "{prefix}Doesn't look at players"
+  info-looks-bone: "{prefix}Looks at players with its {bone}"
+  info-looks-body: "{prefix}Looks at players with its whole body"
+  info-hitboxes: "{prefix}{count} {count:hitbox|hitboxes}"
+  info-hitboxes-solid: "{prefix}{count} {count:hitbox|hitboxes}, solid"
+  info-none: "none"
+
+  # /3d quality. {texture} is a width in pixels, or the word for default.
+  quality-default: "{prefix}Default {triangles} triangles and {texture}px textures, at most {most-triangles} and {most-texture}px."
+  quality-line: "{prefix}  {model}: {triangles} triangles, {texture} texture"
+  quality-is-default: "default"
+  quality-of: "{prefix}{model}: {triangles} triangles, {texture}px texture, {megatexels} megatexels in the pack."
+  quality-over-limit: "{prefix}That is over this server's limit (quality.max-triangles), so it gets {most}."
+  quality-baking: "{prefix}Baking {model} at {triangles} triangles..."
+  quality-baking-both: "{prefix}Baking {model} at {triangles} triangles and {texture}px..."
+  quality-reset: "{prefix}{model} goes back to its own settings. Baking..."
+  quality-not-saved: "3D Engine: {model}'s quality wasn't saved, so the file isn't overwritten."
+
+  # /3d effect
+  effects: "{prefix}Effects: {effects}"
+  no-effects: "{prefix}Effects: none (put .glsl files in {folder}/effects)"
+  no-such-effect: "{prefix}No effect called {name}. Have: {effects}"
+  effects-cleared: "{prefix}Cleared {count} {count:effect|effects}."
+
+  # /3d pack
+  pack-sent: "{prefix}Sent the pack."
+
+  # /3d reload. The last ones are said in the console too, when the server starts.
+  config-read: "{prefix}Re-read config.yml and messages.yml."
+  config-not-read: "3D Engine: config.yml can't be read ({error}), so the settings already loaded stay. Fix it and run /3d reload."
+  needs-restart: "3D Engine: {settings} changed, and the pack server only picks that up when the server restarts."
+  baking: "{prefix}Baking models..."
+  already-baking: "3D Engine is already baking."
+  ready: "3D Engine: {models} {models:model|models} and {effects} {effects:effect|effects} ready (pack {size} MB)"
+  ready-some-failed: "3D Engine: {models} {models:model|models} and {effects} {effects:effect|effects} ready, {failed} failed (pack {size} MB)"
+  ready-failed-line: "  {problem}"
+  load-failed: "3D Engine: loading failed, see the console: {error}"
+
+  # A newer version, told to staff
+  update: "{prefix}3D Engine &f{latest}&7 is out (you have {running})."
+  update-link: "&b&nUpdate"
+
+# ======================================================================
+# COMMAND SYNTAX
+# What a player types: translate what is in <> and [], not the rest.
+# ======================================================================
+
+# Said when a command is typed wrong.
+usage:
+
+  place: "/3d place <model> [scale]"
+  give: "/3d give <model> [player]"
+  give-player: "/3d give <model> <player>"
+  scale: "/3d scale <size, 1 = as made>"
+  rotate: "/3d rotate <degrees>"
+  state: "/3d state <{states}>"
+  info: "/3d info <model>"
+  quality: "/3d quality <model> <triangles|reset> [texture width]"
+  quality-of: "/3d quality {model} <triangles|reset> [texture width]"
+  effect: "/3d effect <name> [size] | /3d effect clear"
+
+# The commands one after the other, in /3d help.
+help:
+
+  list: "list"
+  place: "place <model> [scale]"
+  give: "give <model> [player]"
+  remove: "remove"
+  scale: "scale <n>"
+  rotate: "rotate <deg>"
+  state: "state <state>"
+  sit: "sit [seat]"
+  info: "info [model]"
+  quality: "quality [model] [triangles|reset] [texture width]"
+  effect: "effect <name> [size]"
+  reload: "reload"
+  pack: "pack"
+
+# ======================================================================
+# WHAT IS WRONG WITH A MODEL OR AN EFFECT
+# Said in chat and in the console. Names from a model's .yml, such as rebind and
+# default-state, are its settings: leave those.
+# ======================================================================
+problems:
+
+  # A model's .yml
+  same-name: "{model}: two files have this name; {file} is skipped"
+  animations-from-elsewhere: "animations-from must be beside the model"
+  animations-from-missing: "animations-from: no file {file}"
+  rebind-no-bone: "rebind: no bone called {bone}"
+  state-no-clip: "state {state}: no clip called {clip} (have {clips})"
+  hide-everything: "hide: that leaves nothing"
+  look-nothing: "look: nothing hangs off {bone}"
+  look-everything: "look: everything hangs off {bone}; pick the head's bone"
+  bad-default-state: "default-state {state} is not a state"
+  transition-no-state: "transition {from} -> {to}: no such state"
+  no-bone: "No bone called {bone}"
+  blend-no-clip: "blend: no clip called {clip}"
+
+  # A model file
+  bad-texture: "A texture isn't a PNG or JPEG"
+  nothing-to-draw: "No faces"
+  texture-too-small: "The texture must be at least 16 pixels wide"
+  model-too-big: "The model reaches past 128 blocks from its center"
+  too-many-vertices: "Too many vertices"
+  too-much-data: "Too much data for the texture width: use fewer frames or triangles"
+  buffer-empty: "A buffer has no data"
+  compressed: "Uses {extension}, which isn't supported: export it again without compression"
+  no-json: "{file} has no JSON chunk"
+  outside-folder: "A file outside the model's folder is referenced: {file}"
+  accessor-type: "Unsupported accessor type {type}"
+  accessor-sparse: "Sparse accessors are not supported"
+  component-type: "Unsupported component type {type}"
+  image-empty: "Image {image} has no data"
+  no-faces: "No faces in this file"
+  no-triangles: "No triangles in this file"
+
+  # An effect. {problems} is one or more of the ones under it.
+  effect: "effect {effect}: {problems}"
+  effect-too-many: "effect {effect}: over 255 effects"
+  effect-while: "no while/do loops: use a for with a constant bound"
+  effect-preprocessor: "no preprocessor directives: use const values"
+  effect-uniforms: "no uniforms, samplers or textures"
+  effect-builtins: "no gl_ built-ins"
+  effect-main: "write object(), not main()"
+  effect-discard: "don't discard: return alpha 0"
+  effect-loop-bound: "a loop needs a literal upper bound, like i < 64"
+  effect-loop-long: "a loop runs more than 160 times"
+  effect-no-object: "there's no vec4 object(...) function"
+  effect-too-long: "the source is over 20,000 characters"
+
+# ======================================================================
+# THE CONSOLE
+# Plain text: colors are not read here.
+# ======================================================================
+console:
+
+  # Starting
+  tagline: "Any 3D model file, in game."
+  models-baking: "Baked in the background, each logged as it is done"
+  no-models-folder: "Couldn't make the models folder: {error}"
+  config-unreadable: "config.yml can't be read, so the settings already loaded stay: {error}"
+  seats-lifted: "Can't move a seat with its rider in place on this server; riders are lifted off and back on each move."
+  loading-failed: "Loading models failed"
+  ready-task-failed: "A ready task failed"
+
+  # Baking
+  baked: "Baked {model} in {seconds}s"
+  not-baked: "Couldn't bake {file}: {error}"
+  bad-yaml: "{file} is not valid YAML: {error}"
+  bad-brain: "{model}: drive brain {brain} is not a mob; picking one by size"
+  unpacked: "Unpacked {file} ({count} {count:file|files})"
+  not-unpacked: "Couldn't unpack {file}: {error}"
+  bake-triangles: "{model}: {before} triangles -> {after} ({faces} faces), {vertices} vertices"
+  bake-size: "{model}: {count} game {count:model|models}, {megatexels} megatexels"
+  bake-head: "{model}: head {head} faces, body {body}"
+  bake-head-takes: "{model}: the head also takes {bones}"
+  bake-no-look: "{model}: look is ignored on a held item"
+
+  # The resource pack
+  pack-uploaded: "The pack is on packs.resourcepack.ai now: players are sent it from there."
+  pack-not-uploaded: "Couldn't put the pack on packs.resourcepack.ai ({error}), so this server serves it as {url} meanwhile. The upload is tried again every {hours} hours."
+  pack-too-big: "The pack is {size} MB, and packs.resourcepack.ai takes at most {most} MB, so this server serves it as {url}. Set pack.url to the address players reach port {port} on, or make the pack smaller with /3d quality."
+  pack-nowhere: "Couldn't put the pack on packs.resourcepack.ai ({error}), nor serve it on port {port} ({why}), so players are not sent it. The upload is tried again every {hours} hours."
+  pack-not-served: "Couldn't serve the pack on port {port} ({error}); set pack.port to a free one"
+  no-pack-url: "pack.url isn't set, so players are sent {url}: set it to the address players reach this server's port {port} on"
+  pack-file-left-out: "pack/{file} is left out: the engine writes its own."
+
+  # This file
+  messages:
+    not-read: "Could not read or write messages.yml, so the wording stays as it was: {error}"
+    not-yaml: "messages.yml is not valid YAML, so the wording stays as it was. {error}"

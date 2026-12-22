@@ -1,5 +1,6 @@
 package ai.resourcepack.engine3d.bake;
 
+import ai.resourcepack.engine3d.text.Messages;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
@@ -149,9 +150,9 @@ public final class ObjCubed {
     public static Result encode(List<double[][]> frames, double[][] uvs, int[][] faces, Image texture, int ticks, Clock clock, double iconScale) {
         int nframes = frames.size();
         int nfaces = faces.length;
-        if (nfaces == 0) throw new IllegalArgumentException("No faces");
+        if (nfaces == 0) throw new IllegalArgumentException(Messages.problem("nothing-to-draw"));
         int tw = texture.width, th = texture.height;
-        if (tw < 16) throw new IllegalArgumentException("The texture must be at least 16 pixels wide");
+        if (tw < 16) throw new IllegalArgumentException(Messages.problem("texture-too-small"));
 
         // Index positions and UVs, deduplicated as obj³ does (by value).
         List<double[]> positions = new ArrayList<>();
@@ -205,10 +206,10 @@ public final class ObjCubed {
         for (double[] p : positions)
             for (int a = 0; a < 3; a++) {
                 double w = p[a] - (a == 1 ? 0.5 : 0);
-                if (!(w >= -128 && w < 128)) throw new IllegalArgumentException("The model reaches past 128 blocks from its centre");
+                if (!(w >= -128 && w < 128)) throw new IllegalArgumentException(Messages.problem("model-too-big"));
             }
-        if (positions.size() > 16777215 || uvList.size() > 16777215) throw new IllegalArgumentException("Too many vertices");
-        if (vpH > 65535 || vtH > 65535) throw new IllegalArgumentException("Too much data for the texture width: use fewer frames or triangles");
+        if (positions.size() > 16777215 || uvList.size() > 16777215) throw new IllegalArgumentException(Messages.problem("too-many-vertices"));
+        if (vpH > 65535 || vtH > 65535) throw new IllegalArgumentException(Messages.problem("too-much-data"));
         int rows = headerRows + uvH + texH + vpH + vtH + vH;
         // obj³ pads to a power of two; a multiple of 16 is enough (the header
         // records the data height) and keeps the items atlas from doubling.

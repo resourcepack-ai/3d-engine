@@ -1,5 +1,6 @@
 package ai.resourcepack.engine3d.bake.mesh;
 
+import ai.resourcepack.engine3d.text.Messages;
 import ai.resourcepack.engine3d.bake.ObjCubed;
 import ai.resourcepack.engine3d.bake.rig.Rig;
 
@@ -69,7 +70,7 @@ public final class Atlas {
 
         for (int k = 0; k < images.size(); k++) {
             BufferedImage src = ImageIO.read(new MemoryCacheImageInputStream(new ByteArrayInputStream(images.get(k))));
-            if (src == null) throw new IOException("A texture isn't a PNG or JPEG");
+            if (src == null) throw new IOException(Messages.problem("bad-texture"));
             int[] px = resample(src, cell, cell);
             double[] f = {1, 1, 1};
             for (var e : cellOfMaterial.entrySet())

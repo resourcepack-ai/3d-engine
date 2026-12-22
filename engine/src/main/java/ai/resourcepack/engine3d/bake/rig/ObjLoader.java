@@ -1,5 +1,6 @@
 package ai.resourcepack.engine3d.bake.rig;
 
+import ai.resourcepack.engine3d.text.Messages;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -63,7 +64,7 @@ public final class ObjLoader {
                 default -> { }
             }
         }
-        if (tris.isEmpty()) throw new IOException("No faces in this file");
+        if (tris.isEmpty()) throw new IOException(Messages.problem("no-faces"));
         return Rig.fromMesh(positions, uvs, tris, materials);
     }
 

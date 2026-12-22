@@ -1,5 +1,6 @@
 package ai.resourcepack.engine3d.runtime;
 
+import ai.resourcepack.common.text.Messages;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
 
@@ -41,9 +42,8 @@ class PluginYmlTest {
             String node = CommandPermissions.permissionFor(sub);
             assertTrue(perms.containsKey(node), "/3d " + sub + " checks " + node + ", which plugin.yml does not declare");
             assertTrue(perms.get(node).get("description") != null, node + " has no description");
-            assertTrue(CommandPermissions.USAGE.containsKey(sub), "/3d " + sub + " has no help text");
+            assertTrue(Messages.has("help." + sub), "/3d " + sub + " has no help text");
         }
-        assertEquals(Set.copyOf(CommandPermissions.SUBS), CommandPermissions.USAGE.keySet());
         assertTrue(perms.containsKey(CommandPermissions.othersPermissionFor("give")));
         assertEquals("op", String.valueOf(perms.get(CommandPermissions.othersPermissionFor("give")).get("default")));
     }

@@ -1,5 +1,6 @@
 package ai.resourcepack.engine3d.bake.rig;
 
+import ai.resourcepack.engine3d.text.Messages;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -33,7 +34,7 @@ public final class Gltf {
         for (JsonElement b : arr("buffers")) {
             JsonObject buffer = b.getAsJsonObject();
             if (!buffer.has("uri")) {
-                if (glbBin == null) throw new IOException("A buffer has no data");
+                if (glbBin == null) throw new IOException(Messages.problem("buffer-empty"));
                 buffers.add(glbBin);
             } else {
                 buffers.add(ByteBuffer.wrap(readUri(buffer.get("uri").getAsString())).order(ByteOrder.LITTLE_ENDIAN));
@@ -41,7 +42,7 @@ public final class Gltf {
         }
         for (String ext : strings("extensionsRequired")) {
             if (ext.equals("KHR_draco_mesh_compression") || ext.equals("EXT_meshopt_compression") || ext.equals("KHR_texture_basisu"))
-                throw new IOException("Uses " + ext + ", which isn't supported: export it again without compression");
+                throw new IOException(Messages.problem("compressed", "extension", ext));
         }
     }
 
@@ -61,7 +62,7 @@ public final class Gltf {
                 }
                 off += 8 + len;
             }
-            if (json == null) throw new IOException(file.getFileName() + " has no JSON chunk");
+            if (json == null) throw new IOException(Messages.problem("no-json", "file", file.getFileName()));
             return new Gltf(json, bin, file.getParent());
         }
         JsonObject json = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -75,7 +76,7 @@ public final class Gltf {
         }
         String path = java.net.URLDecoder.decode(uri, StandardCharsets.UTF_8);
         Path p = dir.resolve(path).normalize();
-        if (!p.startsWith(dir.normalize())) throw new IOException("A file outside the model's folder is referenced: " + uri);
+        if (!p.startsWith(dir.normalize())) throw new IOException(Messages.problem("outside-folder", "file", uri));
         return Files.readAllBytes(p);
     }
 
@@ -116,7 +117,7 @@ public final class Gltf {
             case "VEC3" -> 3;
             case "VEC4" -> 4;
             case "MAT4" -> 16;
-            default -> throw new IllegalArgumentException("Unsupported accessor type " + type);
+            default -> throw new IllegalArgumentException(Messages.problem("accessor-type", "type", type));
         };
     }
 
@@ -128,7 +129,7 @@ public final class Gltf {
         int ct = a.get("componentType").getAsInt();
         boolean normalized = a.has("normalized") && a.get("normalized").getAsBoolean();
         double[][] out = new double[count][n];
-        if (a.has("sparse")) throw new IllegalArgumentException("Sparse accessors are not supported");
+        if (a.has("sparse")) throw new IllegalArgumentException(Messages.problem("accessor-sparse"));
         if (!a.has("bufferView")) return out;
         JsonObject bv = get("bufferViews", a.get("bufferView").getAsInt());
         ByteBuffer buf = buffers.get(bv.get("buffer").getAsInt());
@@ -149,7 +150,7 @@ public final class Gltf {
                     case 5123 -> buf.getShort(o) & 0xffff;
                     case 5125 -> buf.getInt(o) & 0xffffffffL;
                     case 5126 -> buf.getFloat(o);
-                    default -> throw new IllegalArgumentException("Unsupported component type " + ct);
+                    default -> throw new IllegalArgumentException(Messages.problem("component-type", "type", ct));
                 };
                 if (normalized) {
                     double max = switch (ct) {
@@ -179,6 +180,6 @@ public final class Gltf {
             return out;
         }
         if (im.has("uri")) return readUri(im.get("uri").getAsString());
-        throw new IOException("Image " + i + " has no data");
+        throw new IOException(Messages.problem("image-empty", "image", i));
     }
 }

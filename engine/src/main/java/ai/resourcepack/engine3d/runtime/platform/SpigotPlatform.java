@@ -1,5 +1,6 @@
 package ai.resourcepack.engine3d.runtime.platform;
 
+import ai.resourcepack.engine3d.text.Messages;
 import ai.resourcepack.engine3d.runtime.movement.Terrain;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -136,7 +137,7 @@ final class SpigotPlatform implements Platform {
         } catch (ReflectiveOperationException | RuntimeException e) {
             place = null;
         }
-        if (place == null) LOG.warning("Can't move a seat with its rider in place on this server; riders are lifted off and back on each move.");
+        if (place == null) LOG.warning(Messages.console("seats-lifted"));
         return place;
     }
 

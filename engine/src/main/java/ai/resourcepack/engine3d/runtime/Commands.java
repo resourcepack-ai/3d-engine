@@ -1,8 +1,8 @@
 package ai.resourcepack.engine3d.runtime;
 
+import ai.resourcepack.engine3d.text.Messages;
 import ai.resourcepack.engine3d.api.ModelInstance;
 import ai.resourcepack.engine3d.runtime.movement.Terrain;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
@@ -46,10 +46,6 @@ final class Commands implements CommandExecutor, TabCompleter, Listener {
         this.plugin = plugin;
     }
 
-    private static void say(CommandSender to, String text) {
-        to.sendMessage(ChatColor.AQUA + "3D " + ChatColor.GRAY + text);
-    }
-
     /** Whether {@code sender} may run {@code /3d <sub>}. */
     private static boolean allowed(CommandSender sender, String sub) {
         return CommandPermissions.SUBS.contains(sub) && sender.hasPermission(CommandPermissions.permissionFor(sub));
@@ -69,31 +65,32 @@ final class Commands implements CommandExecutor, TabCompleter, Listener {
         }
         String sub = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
         if (CommandPermissions.SUBS.contains(sub) && !allowed(actor, sub)) {
-            say(sender, ChatColor.RED + "You need " + CommandPermissions.permissionFor(sub) + " for that.");
+            Messages.tell(sender, "no-permission", "permission", CommandPermissions.permissionFor(sub));
             return true;
         }
         switch (sub) {
             case "list" -> {
-                if (engine.loadedModels().isEmpty()) say(sender, "No models yet. Put .glb, .gltf or .obj files in " + plugin.getDataFolder().getName() + "/models and run /3d reload.");
+                if (engine.loadedModels().isEmpty()) Messages.tell(sender, "no-models", "folder", plugin.getDataFolder().getName());
                 for (LoadedModel m : engine.loadedModels().values())
-                    say(sender, String.format("%s  %.2f blocks tall  states: %s", m.name(), m.height(), String.join(", ", m.states())));
-                for (String e : engine.errors()) say(sender, "failed: " + e);
+                    Messages.tell(sender, "model-line", "model", m.name(), "height", decimal(2, m.height()), "states", String.join(", ", m.states()));
+                for (String e : engine.errors()) Messages.tell(sender, "model-failed", "problem", e);
             }
             case "effect" -> {
                 if (args.length < 2) {
-                    say(sender, "Effects: " + (engine.effectNames().isEmpty() ? "none (put .glsl files in " + plugin.getDataFolder().getName() + "/effects)" : String.join(", ", engine.effectNames())));
-                    return usage(sender, "/3d effect <name> [size] | /3d effect clear");
+                    if (engine.effectNames().isEmpty()) Messages.tell(sender, "no-effects", "folder", plugin.getDataFolder().getName());
+                    else Messages.tell(sender, "effects", "effects", String.join(", ", engine.effectNames()));
+                    return usage(sender, "usage.effect");
                 }
                 if (args[1].equalsIgnoreCase("clear")) {
                     placedEffects.forEach(ai.resourcepack.engine3d.api.EffectInstance::remove);
-                    say(sender, "Cleared " + placedEffects.size() + " effects.");
+                    Messages.tell(sender, "effects-cleared", "count", placedEffects.size());
                     placedEffects.clear();
                     return true;
                 }
                 Player p = player(sender);
                 if (p == null) return true;
                 if (!engine.effectNames().contains(args[1].toLowerCase(Locale.ROOT))) {
-                    say(sender, "No effect called " + args[1] + ". Have: " + String.join(", ", engine.effectNames()));
+                    Messages.tell(sender, "no-such-effect", "name", args[1], "effects", String.join(", ", engine.effectNames()));
                     return true;
                 }
                 double size = args.length > 2 ? parse(args[2], 1) : 1;
@@ -102,102 +99,106 @@ final class Commands implements CommandExecutor, TabCompleter, Listener {
                 placedEffects.add(engine.effect(args[1].toLowerCase(Locale.ROOT), at.add(0, size / 2, 0), size));
             }
             case "reload" -> {
-                // config.yml first, so an edit to it applies without a restart.
-                if (engine.rereadConfig(sender)) say(sender, "Re-read config.yml.");
-                say(sender, "Baking models...");
+                // Both files first, so an edit to either applies without a restart.
+                Messages.load(plugin);
+                if (engine.rereadConfig(sender)) Messages.tell(sender, "config-read");
+                Messages.tell(sender, "baking");
                 engine.reload(sender);
             }
             case "quality" -> {
                 Registry.Quality q = engine.quality();
                 if (args.length < 2) {
-                    say(sender, String.format("Default %d triangles and %dpx textures, at most %d and %dpx.", q.triangles(), q.textureWidth(), q.maxTriangles(), q.maxTextureWidth()));
+                    Messages.tell(sender, "quality-default", "triangles", q.triangles(), "texture", q.textureWidth(), "most-triangles", q.maxTriangles(), "most-texture", q.maxTextureWidth());
                     for (var e : q.models().entrySet())
-                        say(sender, String.format("  %s: %s triangles, %s texture", e.getKey(), e.getValue()[0] > 0 ? e.getValue()[0] : "default",
-                                e.getValue()[1] > 0 ? e.getValue()[1] + "px" : "default"));
-                    return usage(sender, "/3d quality <model> <triangles|reset> [texture width]");
+                        Messages.tell(sender, "quality-line", "model", e.getKey(),
+                                "triangles", e.getValue()[0] > 0 ? e.getValue()[0] : Messages.get("commands.quality-is-default"),
+                                "texture", e.getValue()[1] > 0 ? e.getValue()[1] + "px" : Messages.get("commands.quality-is-default"));
+                    return usage(sender, "usage.quality");
                 }
                 LoadedModel m = model(sender, args[1]);
                 if (m == null) return true;
                 if (args.length < 3) {
-                    say(sender, String.format("%s: %d triangles, %dpx texture, %.1f megatexels in the pack.", m.name(), m.spec.triangles, m.spec.textureWidth, m.manifest.texels / 1e6));
-                    return usage(sender, "/3d quality " + m.name() + " <triangles|reset> [texture width]");
+                    Messages.tell(sender, "quality-of", "model", m.name(), "triangles", m.spec.triangles, "texture", m.spec.textureWidth, "megatexels", decimal(1, m.manifest.texels / 1e6));
+                    return usage(sender, "usage.quality-of", "model", m.name());
                 }
                 if (args[2].equalsIgnoreCase("reset")) {
-                    say(sender, m.name() + " goes back to its own settings. Baking...");
+                    Messages.tell(sender, "quality-reset", "model", m.name());
                     engine.setQuality(m.name(), 0, 0, sender);
                     return true;
                 }
                 int t = (int) parse(args[2], 0), w = args.length > 3 ? (int) parse(args[3], 0) : 0;
-                if (t <= 0) return usage(sender, "/3d quality <model> <triangles|reset> [texture width]");
-                if (t > q.maxTriangles()) say(sender, "That is over this server's limit (quality.max-triangles), so it gets " + q.maxTriangles() + ".");
-                say(sender, "Baking " + m.name() + " at " + Math.min(t, q.maxTriangles()) + " triangles" + (w > 0 ? " and " + w + "px" : "") + "...");
+                if (t <= 0) return usage(sender, "usage.quality");
+                if (t > q.maxTriangles()) Messages.tell(sender, "quality-over-limit", "most", q.maxTriangles());
+                Messages.tell(sender, w > 0 ? "quality-baking-both" : "quality-baking", "model", m.name(), "triangles", Math.min(t, q.maxTriangles()), "texture", w);
                 engine.setQuality(m.name(), t, w, sender);
             }
             case "pack" -> {
                 if (sender instanceof Player p) {
                     engine.send(p);
-                    say(sender, "Sent the pack.");
+                    Messages.tell(sender, "pack-sent");
                 }
             }
             case "place" -> {
                 Player p = player(sender);
-                if (p == null || args.length < 2) return usage(sender, "/3d place <model> [scale]");
+                if (p == null || args.length < 2) return usage(sender, "usage.place");
                 LoadedModel m = model(sender, args[1]);
                 if (m == null) return true;
                 Location at = placeAt(p);
                 if (at == null) {
-                    say(sender, "Look at a block to place it on.");
+                    Messages.tell(sender, "look-at-a-block");
                     return true;
                 }
                 ModelInstance i = engine.spawn(m.name(), at, true);
                 if (args.length > 2) i.scale(parse(args[2], 1));
-                say(sender, "Placed " + m.name() + ".");
+                Messages.tell(sender, "placed", "model", m.name());
             }
             case "give" -> {
-                if (args.length < 2) return usage(sender, "/3d give <model> [player]");
+                if (args.length < 2) return usage(sender, "usage.give");
                 LoadedModel m = model(sender, args[1]);
                 if (m == null) return true;
                 Player to = args.length > 2 ? plugin.getServer().getPlayerExact(args[2]) : player(sender);
-                if (to == null) return usage(sender, "/3d give <model> <player>");
+                if (to == null) return usage(sender, "usage.give-player");
                 if (to != actor && !actor.hasPermission(CommandPermissions.othersPermissionFor("give"))) {
-                    say(sender, ChatColor.RED + "You need " + CommandPermissions.othersPermissionFor("give") + " to give to somebody else.");
+                    Messages.tell(sender, "no-permission-others", "permission", CommandPermissions.othersPermissionFor("give"));
                     return true;
                 }
                 to.getInventory().addItem(placer(m));
-                say(sender, "Gave " + to.getName() + " a " + m.name() + ": right-click a block to place it.");
+                Messages.tell(sender, "gave", "player", to.getName(), "model", m.name());
             }
             case "remove", "scale", "rotate", "state", "sit" -> {
                 Player p = player(sender);
                 if (p == null) return true;
                 Instance i = lookedAt(p);
                 if (i == null) {
-                    say(sender, "Look at a model first.");
+                    Messages.tell(sender, "look-at-a-model");
                     return true;
                 }
                 switch (sub) {
                     case "remove" -> {
                         i.remove();
-                        say(sender, "Removed " + i.model.name() + ".");
+                        Messages.tell(sender, "removed", "model", i.model.name());
                     }
                     case "scale" -> {
-                        if (args.length < 2) return usage(sender, "/3d scale <size, 1 = as made>");
+                        if (args.length < 2) return usage(sender, "usage.scale");
                         i.scale(parse(args[1], i.scale()));
-                        say(sender, String.format("%s at scale %.2f.", i.model.name(), i.scale()));
+                        Messages.tell(sender, "scaled", "model", i.model.name(), "scale", decimal(2, i.scale()));
                     }
                     case "rotate" -> {
-                        if (args.length < 2) return usage(sender, "/3d rotate <degrees>");
+                        if (args.length < 2) return usage(sender, "usage.rotate");
                         Location l = i.location();
                         l.setYaw(l.getYaw() + (float) parse(args[1], 0));
                         i.teleport(l);
                     }
                     case "sit" -> {
-                        if (i.model.seats().isEmpty()) say(sender, i.model.name() + " has no seats.");
-                        else if (!i.mount(p, args.length > 1 ? args[1] : null)) say(sender, "No free seat" + (args.length > 1 ? " called " + args[1] : "") + ".");
+                        if (i.model.seats().isEmpty()) Messages.tell(sender, "no-seats", "model", i.model.name());
+                        else if (args.length > 1) {
+                            if (!i.mount(p, args[1])) Messages.tell(sender, "no-free-seat-called", "seat", args[1]);
+                        } else if (!i.mount(p, null)) Messages.tell(sender, "no-free-seat");
                     }
                     case "state" -> {
-                        if (args.length < 2) return usage(sender, "/3d state <" + String.join("|", i.model.states()) + ">");
+                        if (args.length < 2) return usage(sender, "usage.state", "states", String.join("|", i.model.states()));
                         if (!i.model.states().contains(args[1])) {
-                            say(sender, i.model.name() + " has no state " + args[1] + ": " + String.join(", ", i.model.states()));
+                            Messages.tell(sender, "no-such-state", "model", i.model.name(), "state", args[1], "states", String.join(", ", i.model.states()));
                             return true;
                         }
                         i.state(args[1]);
@@ -211,14 +212,17 @@ final class Commands implements CommandExecutor, TabCompleter, Listener {
                     Instance i = lookedAt(p);
                     if (i != null) m = i.model;
                 }
-                if (m == null) return usage(sender, "/3d info <model>");
-                say(sender, String.format("%s: %.2f tall, %.2f wide; states %s; points %s; %d game models, %.1f megatexels",
-                        m.name(), m.height(), m.radius() * 2, String.join(", ", m.states()), m.points().isEmpty() ? "none" : String.join(", ", m.points()),
-                        m.manifest.models.size(), m.manifest.texels / 1e6));
-                say(sender, String.format("seats %s%s; looks %s; %d hitbox%s%s",
-                        m.seats().isEmpty() ? "none" : String.join(", ", m.seats()), m.drivable() ? " (drivable from " + m.driverSeat() + ")" : "",
-                        m.spec.look == null ? "no" : m.spec.look.bone != null ? "with its " + m.spec.look.bone : "with its whole body",
-                        Instance.boxesOf(m).size(), Instance.boxesOf(m).size() == 1 ? "" : "es", m.spec.solid ? ", solid" : ""));
+                if (m == null) return usage(sender, "usage.info");
+                String none = Messages.get("commands.info-none");
+                Messages.tell(sender, "info", "model", m.name(), "height", decimal(2, m.height()), "width", decimal(2, m.radius() * 2),
+                        "states", String.join(", ", m.states()), "points", m.points().isEmpty() ? none : String.join(", ", m.points()),
+                        "count", m.manifest.models.size(), "megatexels", decimal(1, m.manifest.texels / 1e6));
+                Messages.tell(sender, m.drivable() ? "info-seats-driven" : "info-seats",
+                        "seats", m.seats().isEmpty() ? none : String.join(", ", m.seats()), "driver", m.driverSeat());
+                if (m.spec.look == null) Messages.tell(sender, "info-looks-not");
+                else if (m.spec.look.bone == null) Messages.tell(sender, "info-looks-body");
+                else Messages.tell(sender, "info-looks-bone", "bone", m.spec.look.bone);
+                Messages.tell(sender, m.spec.solid ? "info-hitboxes-solid" : "info-hitboxes", "count", Instance.boxesOf(m).size());
             }
             default -> help(actor, sender);
         }
@@ -228,30 +232,34 @@ final class Commands implements CommandExecutor, TabCompleter, Listener {
     /** The subcommands {@code actor} may run, and only those. */
     private static void help(CommandSender actor, CommandSender to) {
         List<String> theirs = new ArrayList<>();
-        for (String sub : CommandPermissions.SUBS) if (allowed(actor, sub)) theirs.add(CommandPermissions.USAGE.get(sub));
+        for (String sub : CommandPermissions.SUBS) if (allowed(actor, sub)) theirs.add(Messages.get("help." + sub));
         if (theirs.isEmpty()) {
-            say(to, ChatColor.RED + "You don't have permission to use /3d.");
+            Messages.tell(to, "no-permission-at-all");
             return;
         }
-        say(to, "/3d " + String.join(" | ", theirs));
+        Messages.tell(to, "help", "commands", String.join(" | ", theirs));
         if (allowed(actor, "remove") || allowed(actor, "scale") || allowed(actor, "rotate") || allowed(actor, "state"))
-            say(to, "Look at a placed model to remove, scale, rotate or animate it.");
+            Messages.tell(to, "help-look");
     }
 
-    private static boolean usage(CommandSender to, String text) {
-        say(to, "Usage: " + text);
+    private static boolean usage(CommandSender to, String key, Object... values) {
+        Messages.tell(to, "usage", "usage", Messages.get(key, values));
         return true;
+    }
+
+    private static String decimal(int places, double value) {
+        return String.format("%." + places + "f", value);
     }
 
     private static Player player(CommandSender sender) {
         if (sender instanceof Player p) return p;
-        say(sender, "Only a player can do that.");
+        Messages.tell(sender, "players-only");
         return null;
     }
 
     private LoadedModel model(CommandSender to, String name) {
         LoadedModel m = engine.loadedModels().get(name.toLowerCase(Locale.ROOT));
-        if (m == null) say(to, "No model called " + name + ". /3d list shows them.");
+        if (m == null) Messages.tell(to, "no-such-model", "name", name);
         return m;
     }
 
@@ -305,8 +313,8 @@ final class Commands implements CommandExecutor, TabCompleter, Listener {
         String still = m.manifest.icon != null ? m.manifest.icon : m.manifest.states.get(m.defaultState()).model;
         ItemStack item = Animator.item(m.name(), still, 0);
         ItemMeta meta = item.getItemMeta();
-        meta.setItemName(ChatColor.AQUA + m.name());
-        meta.setLore(List.of(ChatColor.GRAY + "Right-click a block to place"));
+        meta.setItemName(Messages.get("commands.item-name", "model", m.name()));
+        meta.setLore(Messages.get("commands.item-lore").lines().toList());
         meta.getPersistentDataContainer().set(PLACES, PersistentDataType.STRING, m.name());
         item.setItemMeta(meta);
         return item;
@@ -319,12 +327,12 @@ final class Commands implements CommandExecutor, TabCompleter, Listener {
         if (name == null) return;
         e.setCancelled(true);
         if (!e.getPlayer().hasPermission("3dengine.place")) {
-            say(e.getPlayer(), ChatColor.RED + "You need 3dengine.place to place models.");
+            Messages.tell(e.getPlayer(), "no-permission-place", "permission", "3dengine.place");
             return;
         }
         LoadedModel m = engine.loadedModels().get(name);
         if (m == null) {
-            say(e.getPlayer(), "That model isn't loaded any more.");
+            Messages.tell(e.getPlayer(), "model-gone");
             return;
         }
         Block b = e.getClickedBlock();
