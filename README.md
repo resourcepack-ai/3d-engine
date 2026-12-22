@@ -61,7 +61,13 @@ Each has its own permission (below), all op by default. Look at a placed model t
 | `/3d list` | Every model, its height and states, and any that failed to bake |
 | `/3d place <model> [scale]` | Places a model on the block you look at, facing you. Saved with the world |
 | `/3d give <model> [player]` | An item that places the model where it is used |
-| `/3d remove` / `scale <n>` / `rotate <deg>` / `state <state>` | Changes the model you look at |
+| `/3d near [blocks]` | The placed models around you, with their state and where they are |
+| `/3d remove` / `scale <n>` / `rotate <deg>` | Changes the model you look at |
+| `/3d move <x> <y> <z>` / `move here` | Nudges it by that many blocks, or brings it to the block you look at |
+| `/3d name <name\|none>` | Names it, so any of these commands can end in `#name` instead of you looking at it |
+| `/3d state <state>` | Switches its animation. `rest` stands still |
+| `/3d play <state>` | Plays one animation once, then goes back to the one it was in |
+| `/3d pause [seconds]` / `resume` | Stops it on the frame showing (or that far into the animation), and carries on |
 | `/3d sit [seat]` | Sits you in the model you look at |
 | `/3d info [model]` | Size, states, points, seats, hitboxes, and what it costs the client |
 | `/3d quality [model] [triangles\|reset] [texture width]` | How much detail a model keeps: shows the settings, or sets one model's and re-bakes |
@@ -72,6 +78,12 @@ Each has its own permission (below), all op by default. Look at a placed model t
 Right-clicking a model with seats sits you in the nearest free one. Sneak to
 get off.
 
+**From the console and command blocks**, name a model once with `/3d name door`
+and end a command with `#door`: `3d state open #door`. Several models can share
+a name, and a command then changes all of them. `#nearest` is the closest one
+within 16 blocks, for a model too small or hidden to look at. Only models in
+loaded chunks can be reached.
+
 Every subcommand has its own node, so you can hand out exactly the ones you
 want. `3dengine.admin` grants every command and placing with a model item in
 one line; the plugin never checks it itself. Somebody with none of the nodes
@@ -81,7 +93,7 @@ permission it needs.
 
 | Permission | Default | |
 |---|---|---|
-| `3dengine.admin` | op | All of the below except riding and update notices |
+| `3dengine.admin` | op | All of the below except riding, clicking and update notices |
 | `3dengine.list` | op | `/3d list` |
 | `3dengine.place.command` | op | `/3d place` |
 | `3dengine.give` | op | `/3d give`, to yourself |
@@ -89,7 +101,13 @@ permission it needs.
 | `3dengine.remove` | op | `/3d remove` |
 | `3dengine.scale` | op | `/3d scale` |
 | `3dengine.rotate` | op | `/3d rotate` |
+| `3dengine.near` | op | `/3d near` |
+| `3dengine.move` | op | `/3d move` |
+| `3dengine.name` | op | `/3d name` |
 | `3dengine.state` | op | `/3d state` |
+| `3dengine.play` | op | `/3d play` |
+| `3dengine.pause` | op | `/3d pause` |
+| `3dengine.resume` | op | `/3d resume` |
 | `3dengine.sit` | op | `/3d sit` |
 | `3dengine.info` | op | `/3d info` |
 | `3dengine.quality` | op | `/3d quality` |
@@ -98,6 +116,7 @@ permission it needs.
 | `3dengine.pack` | op | `/3d pack` |
 | `3dengine.place` | op | Placing models with a model item (from `/3d give`) |
 | `3dengine.ride` | everyone | Sitting in a model's seats by right-clicking it |
+| `3dengine.click` | everyone | Setting off what a model's click does |
 | `3dengine.update` | op | Told when a newer version is out |
 
 `/3d place` has `3dengine.place.command` rather than `3dengine.place` because
@@ -127,7 +146,9 @@ switches concern what the plugin connects to:
 ## The model's .yml
 
 Every file can have a `.yml` of the same name beside it. Every key is optional:
-a bare file becomes one looping state per animation clip, at its own size.
+a bare file becomes one looping state per animation clip, plus `rest`, which
+stands still in the file's own pose, at its own size. To have it start still,
+one line is enough: `default-state: rest`.
 
 Positions you give **in blocks** (seats, hitboxes) are measured from the middle
 of the model's base: `x` to its right, `y` up, `z` forward.
@@ -147,6 +168,11 @@ states:
   idle: {clip: Idle, fps: 10, syncs: 2}
   walk: {clip: Walk, fps: 20, wait: true}
   sit:  {clip: Idle, pose: {Body: {rotate: [-40, 0, 0], translate: [0, -0.3, 0]}}}
+  still: {}                                 # no clip: the file's own pose
+  mid-step: {clip: Walk, freeze: 0.4}       # a clip held at one moment
+  open: {clip: Open, loop: false, sound: block.wooden_door.open}   # once, then held
+  close: {clip: Open, reverse: true, loop: false, speed: 1.5}      # the same clip backwards
+  wave: {clip: Wave, then: idle}            # once, then on to idle
 transitions:
   - idle <-> walk
   - {from: idle, to: sit, frames: 12}
@@ -179,7 +205,27 @@ hitbox: false          # not clickable at all
 hitboxes:              # boxes of your own instead of the fitted ones
   - {at: [0, 0, 0.6], width: 1, height: 1.2}
 solid: true            # placed models fill their boxes with barriers
+click: [open, close]   # each right-click moves to the next; or {play: wave}
 ```
+
+**States you list are the only ones**, so add `rest: {}` if you want it too. A
+state played once is baked at a frame a tick, so it costs more of the pack than
+a loop at the default 10 fps.
+
+**Clicking.** `click:` is what a right-click does to the model, and needs no
+plugin. A click while a state is still playing once is ignored. On a model with
+seats a click sits down, so there it is a sneaking right-click. To run commands
+as well, use `click-commands` in `config.yml`:
+
+```yaml
+click-commands:
+  "#shop": ["warp shop"]                       # the model named shop
+  furniture/chest: ["[console] give {player} bread 1"]   # every one of this model
+```
+
+They run as the player unless they start with `[console]`. They are kept there
+rather than in the model's `.yml` because a `.yml` can arrive inside a
+downloaded zip.
 
 **Detail.** `triangles` and `texture-width` default to the server's
 `quality.triangles` and `quality.texture-width` in `config.yml` (20,000 and
@@ -232,12 +278,14 @@ engine.whenReady(() -> {
 });
 ```
 
-`ModelInstance` changes state (through the model's transitions), says where a
+`ModelInstance` changes state (through the model's transitions), plays one once
+(`play`), pauses and resumes, says where a
 point is on any frame, scales, seats riders, looks, and turns its hitboxes on
 and off. `Engine3D.instance(entity)` finds the model any of its entities
 belongs to: its display, head, a hitbox, a seat or its brain.
 `Engine3D.near(location, radius)` lists the models around a place, nearest
-first, and `ModelInstance.mover()` is the mover walking a model about, if it
+first, `Engine3D.named(name)` finds the ones `/3d name` (or `name(...)`) called
+that, and `ModelInstance.mover()` is the mover walking a model about, if it
 has one.
 
 ### Events
@@ -246,7 +294,7 @@ All in `ai.resourcepack.engine3d.api.event`:
 
 | Event | When | Cancel to |
 |---|---|---|
-| `ModelInteractEvent` | A player right-clicks a model | Stop the default (sitting down) |
+| `ModelInteractEvent` | A player right-clicks a model | Stop the default (sitting down, `click:` and `click-commands`) |
 | `ModelDamageEvent` | A player punches it, or a projectile or mob hits it | Tell later listeners |
 | `ModelMountEvent` | Something is about to sit in a seat | Keep them off |
 | `ModelDismountEvent` | A rider is getting off | Keep them on, when `isCancellable()` |

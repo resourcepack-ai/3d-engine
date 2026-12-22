@@ -15,7 +15,8 @@ import java.util.List;
 final class CommandPermissions {
 
     /** Every subcommand of {@code /3d}, in the order help and tab-completion show them. */
-    static final List<String> SUBS = List.of("list", "place", "give", "remove", "scale", "rotate", "state", "sit", "info", "quality", "effect", "reload", "pack");
+    static final List<String> SUBS = List.of("list", "near", "place", "give", "remove", "scale", "rotate", "move", "name",
+            "state", "play", "pause", "resume", "sit", "info", "quality", "effect", "reload", "pack");
 
     private CommandPermissions() {
     }

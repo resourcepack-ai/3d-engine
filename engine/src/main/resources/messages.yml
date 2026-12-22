@@ -33,25 +33,51 @@ commands:
   # Help. {usage} is one of the usage section, {commands} all of the help section
   # that they may run.
   help: "{prefix}/3d {commands}"
-  help-look: "{prefix}Look at a placed model to remove, scale, rotate or animate it."
+  help-look: "{prefix}Look at a placed model to change it, or end the command with its #name."
   usage: "{prefix}Usage: {usage}"
 
-  # Models: /3d list, place, give, remove, scale, state, sit
+  # Which model a command is about. {name} is what /3d name called it.
+  look-at-a-model: "{prefix}Look at a model first, or say which with its #name."
+  say-which: "{prefix}Say which model: end the command with its #name. /3d name gives it one."
+  none-called: "{prefix}No model called #{name} is loaded right now."
+  not-a-number: "{prefix}{text} is not a number."
+  # In place of a model's name, when a command changed more than one
+  several: "{count} {count:model|models}"
+
+  # Models: /3d list, place, give, remove, scale, move, name, sit
   no-models: "{prefix}No models yet. Put .glb, .gltf or .obj files in {folder}/models and run /3d reload."
   model-line: "{prefix}{model}  {height} blocks tall  states: {states}"
   model-failed: "{prefix}failed: {problem}"
   no-such-model: "{prefix}No model called {name}. /3d list shows them."
   look-at-a-block: "{prefix}Look at a block to place it on."
-  look-at-a-model: "{prefix}Look at a model first."
   placed: "{prefix}Placed {model}."
   removed: "{prefix}Removed {model}."
   scaled: "{prefix}{model} at scale {scale}."
-  no-such-state: "{prefix}{model} has no state {state}: {states}"
+  moved: "{prefix}{model} is at {x} {y} {z}."
+  named: "{prefix}Named {model} #{name}. Use #{name} at the end of a /3d command."
+  unnamed: "{prefix}{model} has no name now."
+  bad-name: "{prefix}{name} can't be a name: use letters, numbers, - and _, up to 32."
   no-seats: "{prefix}{model} has no seats."
   no-free-seat: "{prefix}No free seat."
   no-free-seat-called: "{prefix}No free seat called {seat}."
   gave: "{prefix}Gave {player} a {model}: right-click a block to place it."
   model-gone: "{prefix}That model isn't loaded any more."
+
+  # Animations: /3d state, play, pause, resume
+  no-such-state: "{prefix}{model} has no state {state}: {states}"
+  state-set: "{prefix}{model} is now in {state}."
+  playing: "{prefix}{model} plays {state} once."
+  paused: "{prefix}Paused {model} at {seconds}s. /3d resume carries on."
+  resumed: "{prefix}{model} carries on."
+  # A paused model's state, in /3d near and /3d info
+  state-paused: "{state}, paused"
+
+  # /3d near. {name} is what /3d name called it.
+  near: "{prefix}{count} {count:model|models} within {blocks} blocks:"
+  near-none: "{prefix}No models within {blocks} blocks."
+  near-line: "{prefix}  {model} ({state}) at {x} {y} {z}, {distance} away"
+  near-line-named: "{prefix}  &f#{name}&7 {model} ({state}) at {x} {y} {z}, {distance} away"
+  near-more: "{prefix}  and {count} more"
 
   # The item /3d give hands out
   item-name: "&b{model}"
@@ -66,6 +92,7 @@ commands:
   info-looks-body: "{prefix}Looks at players with its whole body"
   info-hitboxes: "{prefix}{count} {count:hitbox|hitboxes}"
   info-hitboxes-solid: "{prefix}{count} {count:hitbox|hitboxes}, solid"
+  info-placed: "{prefix}This one: name {name}, state {state}, scale {scale}"
   info-none: "none"
 
   # /3d quality. {texture} is a width in pixels, or the word for default.
@@ -116,7 +143,10 @@ usage:
   give-player: "/3d give <model> <player>"
   scale: "/3d scale <size, 1 = as made>"
   rotate: "/3d rotate <degrees>"
+  move: "/3d move <x> <y> <z> | /3d move here #name"
+  name: "/3d name <name|none>"
   state: "/3d state <{states}>"
+  play: "/3d play <{states}>"
   info: "/3d info <model>"
   quality: "/3d quality <model> <triangles|reset> [texture width]"
   quality-of: "/3d quality {model} <triangles|reset> [texture width]"
@@ -126,12 +156,18 @@ usage:
 help:
 
   list: "list"
+  near: "near [blocks]"
   place: "place <model> [scale]"
   give: "give <model> [player]"
   remove: "remove"
   scale: "scale <n>"
   rotate: "rotate <deg>"
+  move: "move <x> <y> <z>"
+  name: "name <name>"
   state: "state <state>"
+  play: "play <state>"
+  pause: "pause [seconds]"
+  resume: "resume"
   sit: "sit [seat]"
   info: "info [model]"
   quality: "quality [model] [triangles|reset] [texture width]"
@@ -155,6 +191,9 @@ problems:
   hide-everything: "hide: that leaves nothing"
   look-nothing: "look: nothing hangs off {bone}"
   look-everything: "look: everything hangs off {bone}; pick the head's bone"
+  then-no-state: "state {state}: then: there is no state {then}"
+  bad-sound: "state {state}: {sound} is not a sound's name"
+  click-no-state: "click: there is no state {state}"
   bad-default-state: "default-state {state} is not a state"
   transition-no-state: "transition {from} -> {to}: no such state"
   no-bone: "No bone called {bone}"

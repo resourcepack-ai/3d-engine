@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PluginYmlTest {
 
     /** Nodes that are not a /3d subcommand, and so are not derived from one. */
-    private static final Set<String> NOT_SUBCOMMANDS = Set.of("3dengine.admin", "3dengine.place", "3dengine.ride", "3dengine.update", "3dengine.give.others");
+    private static final Set<String> NOT_SUBCOMMANDS = Set.of("3dengine.admin", "3dengine.place", "3dengine.ride", "3dengine.click", "3dengine.update", "3dengine.give.others");
 
     @SuppressWarnings("unchecked")
     private static Map<String, Object> pluginYml() throws IOException {
@@ -63,7 +63,7 @@ class PluginYmlTest {
         Map<String, Object> children = (Map<String, Object>) perms.get("3dengine.admin").get("children");
         assertEquals("op", String.valueOf(perms.get("3dengine.admin").get("default")));
         for (String node : perms.keySet()) {
-            if (node.equals("3dengine.admin") || node.equals("3dengine.ride") || node.equals("3dengine.update")) continue;
+            if (node.equals("3dengine.admin") || node.equals("3dengine.ride") || node.equals("3dengine.click") || node.equals("3dengine.update")) continue;
             assertEquals(Boolean.TRUE, children.get(node), "3dengine.admin does not grant " + node);
         }
     }

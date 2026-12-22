@@ -29,6 +29,25 @@ public interface ModelInstance {
     /** Asks for a state; the model gets there by its transitions. */
     void state(String state);
 
+    /**
+     * Plays a state once and goes back to the one it was in: a wave, a bark, a
+     * lid that opens and shuts. A looping state goes round once. False if the
+     * model has no such state. Not saved: a restart finds it in the state it
+     * goes back to.
+     */
+    boolean play(String state);
+
+    /** Stops the animation on the frame showing, until {@link #resume}. A state asked for meanwhile waits. Saved, on a placed model. */
+    void pause();
+
+    /** Stops the animation {@code ticks} into its state: 0 is its first frame. */
+    void pause(int ticks);
+
+    /** Carries on from the frame it was paused on. */
+    void resume();
+
+    boolean paused();
+
     /** The state it is in, or "a>b" while passing from a to b. */
     String state();
 
@@ -44,6 +63,12 @@ public interface ModelInstance {
      * teleport smoothing), or null if the model has no such point.
      */
     Location point(String name, int leadTicks);
+
+    /** What {@code /3d name} called it (lower case), or null. Several models can share a name. */
+    String name();
+
+    /** Names it, for {@code #name} in commands and {@link Engine3D#named}; null takes the name away. Saved, on a placed model. */
+    void name(String name);
 
     double scale();
 

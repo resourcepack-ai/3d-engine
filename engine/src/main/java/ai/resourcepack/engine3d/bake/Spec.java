@@ -10,7 +10,8 @@ import java.util.Map;
 /**
  * How to turn one model file into game models: the optional {@code <name>.yml}
  * beside it. Every key is optional; a bare file becomes one looping state per
- * animation clip (or one still state if it has none), at its own size.
+ * animation clip and a {@code rest} state that stands still (or one still state
+ * if it has no clips), at its own size.
  */
 public final class Spec {
 
@@ -61,6 +62,8 @@ public final class Spec {
     public boolean solid;
     /** Ridden from a seat: where the rider looks, it goes. Null = it stays put. */
     public Drive drive;
+    /** What a right-click does to it; null = nothing of its own. */
+    public Click click;
     /** The rest of the file, for plugins that keep their own settings beside a model. */
     public Map<String, Object> raw = new LinkedHashMap<>();
 
@@ -84,6 +87,36 @@ public final class Spec {
         public boolean wait;
         public Blend blend;
         public Map<String, PoseBone> pose = new LinkedHashMap<>();
+        /** How fast the clip plays: 2 = twice as fast. */
+        public double speed = 1;
+        /** Played backwards: a door's Open clip closes it. */
+        public boolean reverse;
+        /** False = played once, and held on its last frame. */
+        public boolean loop = true;
+        /** Played once: the state to go to at the end; null = hold the last frame. */
+        public String then;
+        /** A still: the clip held at this many seconds in. */
+        public Double freeze;
+        /** Played at the model as the state starts; null = silent. */
+        public Sound sound;
+
+        /** Whether it is one unmoving pose. */
+        public boolean still() {
+            return freeze != null || clip == null && blend == null;
+        }
+
+        /** Whether it plays once rather than looping. */
+        public boolean once() {
+            return !loop && !still();
+        }
+    }
+
+    /** A sound event by its id ({@code block.chest.open}), with a volume and a pitch. */
+    public record Sound(String name, float volume, float pitch) {
+    }
+
+    /** What a right-click does: moves to the next of {@code states}, or plays {@code play} once. */
+    public record Click(List<String> states, String play) {
     }
 
     public record Transition(String from, String to, int frames) {
@@ -220,6 +253,9 @@ public final class Spec {
         } else if (Boolean.TRUE.equals(m.get("drive"))) {
             s.drive = new Drive();
         }
+        if (m.get("click") instanceof Map<?, ?> c)
+            s.click = new Click(c.get("states") instanceof List<?> l ? strings(l) : List.of(), c.get("play") != null ? String.valueOf(c.get("play")) : null);
+        else if (m.get("click") instanceof List<?> l) s.click = new Click(strings(l), null);
         if (m.get("locomotion") instanceof Map<?, ?> loco)
             for (var e : loco.entrySet()) s.locomotion.put(String.valueOf(e.getKey()), e.getValue());
         return s;
@@ -245,6 +281,17 @@ public final class Spec {
             for (Object x : l) st.syncAt.add((int) num(x));
         }
         if (m.containsKey("wait")) st.wait = Boolean.TRUE.equals(m.get("wait"));
+        if (m.containsKey("speed")) st.speed = Math.max(0.01, num(m.get("speed")));
+        if (m.containsKey("reverse")) st.reverse = Boolean.TRUE.equals(m.get("reverse"));
+        if (m.containsKey("loop")) st.loop = !Boolean.FALSE.equals(m.get("loop"));
+        if (m.get("then") != null) {
+            st.then = String.valueOf(m.get("then"));
+            st.loop = false; // something that comes after it means it ends
+        }
+        if (m.containsKey("freeze")) st.freeze = Math.max(0, num(m.get("freeze")));
+        if (m.get("sound") instanceof Map<?, ?> so)
+            st.sound = new Sound(String.valueOf(so.get("name")), so.containsKey("volume") ? (float) num(so.get("volume")) : 1, so.containsKey("pitch") ? (float) num(so.get("pitch")) : 1);
+        else if (m.get("sound") != null) st.sound = new Sound(String.valueOf(m.get("sound")), 1, 1);
         if (m.get("blend") instanceof Map<?, ?> b)
             st.blend = new Blend(String.valueOf(b.get("clip")), b.containsKey("weight") ? num(b.get("weight")) : 0.5, b.containsKey("at") ? num(b.get("at")) : 0);
         if (m.get("pose") instanceof Map<?, ?> pose)

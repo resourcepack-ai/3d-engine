@@ -531,6 +531,31 @@ public final class Engine implements Listener {
         parts.remove(part.getUniqueId());
     }
 
+    /**
+     * Runs what {@code click-commands} in config.yml has for a model: under its
+     * {@code #name}, or else under the model it is. They are kept there and not
+     * in a model's .yml, which can arrive inside a downloaded zip.
+     */
+    void runClickCommands(Instance i, Player p) {
+        var section = plugin.getConfig().getConfigurationSection("click-commands");
+        if (section == null) return;
+        Object found = i.name() == null ? null : section.get("#" + i.name());
+        if (found == null) found = section.get(i.model.name());
+        List<?> lines = found instanceof List<?> l ? l : found == null ? List.of() : List.of(found);
+        Location at = i.location();
+        for (Object line : lines) {
+            String command = String.valueOf(line).trim();
+            boolean console = command.startsWith("[console]");
+            if (console || command.startsWith("[player]")) command = command.substring(command.indexOf(']') + 1).trim();
+            if (command.startsWith("/")) command = command.substring(1);
+            command = command.replace("{player}", p.getName()).replace("{uuid}", p.getUniqueId().toString())
+                    .replace("{model}", i.model.name()).replace("{name}", i.name() == null ? "" : i.name())
+                    .replace("{world}", at.getWorld().getName())
+                    .replace("{x}", String.valueOf(at.getBlockX())).replace("{y}", String.valueOf(at.getBlockY())).replace("{z}", String.valueOf(at.getBlockZ()));
+            if (!command.isEmpty()) Bukkit.dispatchCommand(console ? Bukkit.getConsoleSender() : p, command);
+        }
+    }
+
     /** Records which blocks are {@code owner}'s barriers (replacing what it had). */
     void solid(Instance owner, long[] keys) {
         Map<Long, Instance> world = solidBlocks.computeIfAbsent(owner.display.getWorld().getUID(), k -> new java.util.HashMap<>());

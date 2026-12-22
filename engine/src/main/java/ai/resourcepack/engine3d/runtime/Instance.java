@@ -15,6 +15,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
@@ -55,6 +56,9 @@ final class Instance implements ModelInstance {
     static final NamespacedKey STATE = new NamespacedKey("3dengine", "state");
     static final NamespacedKey SCALE = new NamespacedKey("3dengine", "scale");
     static final NamespacedKey SOLID = new NamespacedKey("3dengine", "solid");
+    static final NamespacedKey NAME = new NamespacedKey("3dengine", "name");
+    /** Ticks into its state that it is paused at. */
+    static final NamespacedKey PAUSED = new NamespacedKey("3dengine", "paused");
     static final NamespacedKey NO_HITBOX = new NamespacedKey("3dengine", "no_hitbox");
 
     /**
@@ -73,6 +77,9 @@ final class Instance implements ModelInstance {
     final ItemDisplay display;
     Animator animator;
     private String desired;
+    /** Being played once by {@link #play}, and the state to go back to after it; both null otherwise. */
+    private String playing, back;
+    private String name;
     private double scale = 1;
     private boolean removed;
     /** Set when a mover drives this instance. */
@@ -119,7 +126,11 @@ final class Instance implements ModelInstance {
         long[] placed = pdc.get(SOLID, PersistentDataType.LONG_ARRAY);
         if (placed != null) solid = placed;
         hitboxOn = !pdc.has(NO_HITBOX);
-        this.animator = animator(now);
+        name = pdc.get(NAME, PersistentDataType.STRING);
+        // A state it was saved in is one it has been in: a door left open is open, not opening.
+        this.animator = animator(now, pdc.has(STATE));
+        Long paused = pdc.get(PAUSED, PersistentDataType.LONG);
+        if (paused != null) animator.pause(now, paused);
     }
 
     static void setUp(ItemDisplay d, boolean persistent) {
@@ -129,10 +140,20 @@ final class Instance implements ModelInstance {
         d.addScoreboardTag("3dengine");
     }
 
-    private Animator animator(long now) {
-        Animator a = new Animator(model, display, desired, now);
-        a.changed = (from, to) -> engine.call(new ModelStateChangeEvent(this, from, to));
+    private Animator animator(long now, boolean settled) {
+        Animator a = new Animator(model, display, desired, now, settled);
+        a.changed = (from, to) -> {
+            sound(to);
+            engine.call(new ModelStateChangeEvent(this, from, to));
+        };
         return a;
+    }
+
+    /** The sound {@code state} starts with, if its .yml gives it one. */
+    private void sound(String state) {
+        Spec.State s = model.spec.states.get(state);
+        if (s != null && s.sound != null)
+            display.getWorld().playSound(display.getLocation(), s.sound.name(), SoundCategory.BLOCKS, s.sound.volume(), s.sound.pitch());
     }
 
     /** Makes the parts: called once the engine holds the instance. */
@@ -155,7 +176,10 @@ final class Instance implements ModelInstance {
     /** Swaps in a re-baked model, keeping where it is and what it was asked to do. */
     void rebind(LoadedModel fresh, long now) {
         model = fresh;
+        if (playing != null) desired = back;
+        playing = back = null;
         if (!fresh.manifest.states.containsKey(desired)) desired = fresh.defaultState();
+        long held = animator.paused() ? animator.loopPhase(now) : -1;
         for (String seat : new ArrayList<>(seated.keySet())) if (!fresh.spec.seats.containsKey(seat)) release(seat, true);
         if (fresh.manifest.lookBone == null && head != null) {
             engine.disown(head);
@@ -164,16 +188,42 @@ final class Instance implements ModelInstance {
         }
         lookYaw = lookPitch = 0;
         bent = false;
-        animator = animator(now);
+        animator = animator(now, true);
+        if (held >= 0) animator.pause(now, held);
         build();
     }
 
     void tick(long now) {
         animator.tick(desired, now);
+        next(now);
         look(now);
         layOut();
         carry(now);
         drive();
+    }
+
+    /** Moves on from a state that has played through: back to what {@link #play} interrupted, or to its {@code then}. */
+    private void next(long now) {
+        if (animator.paused() || !animator.settledIn(desired) || !animator.ended(now)) return;
+        if (playing != null) {
+            desired = back;
+            playing = back = null;
+            return;
+        }
+        String then = model.manifest.states.get(desired).then;
+        if (then != null) state(then);
+    }
+
+    // ---- clicking ---------------------------------------------------------------------
+
+    /** Does what the model's {@code click:} says. */
+    void click() {
+        Spec.Click c = model.spec.click;
+        // Half way through opening: let it finish rather than jump.
+        if (c == null || animator.paused() || !animator.settledIn(desired)
+                || model.manifest.states.get(desired).once && !animator.ended(display.getWorld().getGameTime())) return;
+        if (!c.states().isEmpty()) state(c.states().get((c.states().indexOf(desired) + 1) % c.states().size()));
+        else if (c.play() != null && playing == null) play(c.play());
     }
 
     // ---- placement --------------------------------------------------------------------
@@ -707,8 +757,73 @@ final class Instance implements ModelInstance {
     @Override
     public void state(String state) {
         if (state == null || !model.manifest.states.containsKey(state)) return;
+        if (playing != null) {
+            if (state.equals(back)) return; // where it goes when it is done anyway: a mover asks every tick
+            playing = back = null;
+        }
         desired = state;
         if (display.isPersistent()) display.getPersistentDataContainer().set(STATE, PersistentDataType.STRING, state);
+    }
+
+    @Override
+    public boolean play(String state) {
+        if (state == null || !model.manifest.states.containsKey(state)) return false;
+        resume();
+        String from = playing != null ? back : desired;
+        if (animator.settledIn(state)) {
+            animator.restart(display.getWorld().getGameTime());
+            sound(state);
+        }
+        playing = desired = state;
+        back = from;
+        return true;
+    }
+
+    /** Drops {@link #play}, so that the state asked for next is gone to at once. */
+    void stopPlaying() {
+        if (playing == null) return;
+        String to = back;
+        playing = back = null;
+        desired = to;
+    }
+
+    @Override
+    public void pause() {
+        pause(-1);
+    }
+
+    @Override
+    public void pause(int ticks) {
+        long now = display.getWorld().getGameTime();
+        // A state asked for this very tick is the one meant, not the one it is leaving.
+        if (!animator.paused()) animator.tick(desired, now);
+        if (ticks >= 0) animator.cutTo(desired, now);
+        animator.pause(now, ticks);
+        if (display.isPersistent()) display.getPersistentDataContainer().set(PAUSED, PersistentDataType.LONG, animator.settledIn(desired) ? animator.loopPhase(now) : 0L);
+    }
+
+    @Override
+    public void resume() {
+        animator.resume(display.getWorld().getGameTime());
+        display.getPersistentDataContainer().remove(PAUSED);
+    }
+
+    @Override
+    public boolean paused() {
+        return animator.paused();
+    }
+
+    @Override
+    public String name() {
+        return name;
+    }
+
+    @Override
+    public void name(String name) {
+        this.name = name == null || name.isBlank() ? null : name.toLowerCase(java.util.Locale.ROOT);
+        if (!display.isPersistent()) return;
+        if (this.name == null) display.getPersistentDataContainer().remove(NAME);
+        else display.getPersistentDataContainer().set(NAME, PersistentDataType.STRING, this.name);
     }
 
     @Override

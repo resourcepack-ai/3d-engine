@@ -56,6 +56,19 @@ seats:
   # blocks, if riders sit a little high or low on your server.
   height-offset: 0.0
 
+# Commands run when a player right-clicks a placed model (on one with seats, when
+# they sneak and right-click). Put them under the name you gave it with /3d name,
+# as "#name", or under the model, for every one of that model. Each runs as the
+# player, or as the console with [console] in front. {player}, {uuid}, {model},
+# {name}, {world}, {x}, {y} and {z} are filled in. Players need 3dengine.click,
+# which everyone has by default.
+#
+# click-commands:
+#   "#shop": ["warp shop"]
+#   furniture/chest:
+#     - "[console] give {player} bread 1"
+click-commands: {}
+
 # Anonymous usage count, and the only telemetry 3D Engine has: every 30
 # minutes it sends a random id, how many players are online and the names of
 # plugins that depend on it. Nothing else.

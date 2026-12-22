@@ -23,13 +23,22 @@ import java.util.List;
  *   starts it on frame 0 now, and the server always knows the frame;</li>
  *   <li>a TRANSITION strip is play-once (bit 15): the client shows frame
  *   {@code gameTime % 24000 - start}, one per tick, so a start of
- *   {@code now - range.start} begins that range now.</li>
+ *   {@code now - range.start} begins that range now. A state played once is
+ *   the same: it starts now, and stays on its last frame;</li>
+ *   <li>STILL (bit 23) stops the clock: the client shows the tick in the
+ *   other bits, for as long as it is told to. That is a paused model, and one
+ *   that has finished playing once (play-once starts over after 24000 ticks).</li>
  * </ul>
  * A switch out of a loop waits for one of its sync points (or takes the
  * nearest, for states that don't say to wait), plays the range that begins on
  * that pose, and starts the target loop on frame 0 the tick the range lands.
  */
 final class Animator {
+
+    /** Bit 15: played once from the tick in the lower bits. */
+    private static final int ONCE = 0x8000;
+    /** Bit 23: held at the tick in the lower bits. */
+    private static final int STILL = 0x800000;
 
     private final LoadedModel model;
     private final ItemDisplay display;
@@ -44,6 +53,8 @@ final class Animator {
     private long transitionStart;
     /** The game time of the last tick. */
     private long last;
+    /** The game time it was paused at, or -1. */
+    private long pausedAt = -1;
     private String shownModel;
     private int shownColour = -1;
     /** The head's own display, when the head turns on its own; null otherwise. */
@@ -51,12 +62,18 @@ final class Animator {
     /** Told (from, to) as each new loop starts. */
     java.util.function.BiConsumer<String, String> changed;
 
-    Animator(LoadedModel model, ItemDisplay display, String initial, long now) {
+    /** {@code settled}: it has been in {@code initial} a while (a model loading back in), so one played once is already at its end. */
+    Animator(LoadedModel model, ItemDisplay display, String initial, long now, boolean settled) {
         this.model = model;
         this.manifest = model.manifest;
         this.display = display;
         if (!manifest.states.containsKey(initial)) initial = manifest.defaultState;
         startLoop(initial, now);
+        if (settled && manifest.states.get(initial).once) {
+            loopStart = now - manifest.states.get(initial).ticks;
+            expose(now);
+        }
+        last = now;
     }
 
     String state() {
@@ -71,8 +88,72 @@ final class Animator {
         return toward == null && state.equals(s);
     }
 
+    /** Ticks into the state: round and round for a loop, up to its last frame for one played once. */
     long loopPhase(long now) {
-        return Math.floorMod(now - loopStart, manifest.states.get(state).ticks);
+        Manifest.State s = manifest.states.get(state);
+        long in = clock(now) - loopStart;
+        return s.once ? Math.max(0, Math.min(s.ticks - 1, in)) : Math.floorMod(in, s.ticks);
+    }
+
+    /** Whether the state has played through: to its end, or once round its loop. */
+    boolean ended(long now) {
+        Manifest.State s = manifest.states.get(state);
+        return toward == null && clock(now) - loopStart >= (s.once ? s.ticks - 1 : s.ticks);
+    }
+
+    /** Plays the state again from its start. */
+    void restart(long now) {
+        startLoop(state, now);
+    }
+
+    /** Goes straight to a state, past any transition. */
+    void cutTo(String name, long now) {
+        if (!settledIn(name)) startLoop(name, clock(now));
+    }
+
+    // ---- pausing ----------------------------------------------------------------------
+
+    boolean paused() {
+        return pausedAt >= 0;
+    }
+
+    /** The time it is showing: now, unless it is paused. */
+    private long clock(long now) {
+        return paused() ? pausedAt : now;
+    }
+
+    /** Stops on the frame showing, or (when {@code at} isn't negative) that many ticks into the state. */
+    void pause(long now, long at) {
+        if (paused() && at < 0) return;
+        if (at >= 0) {
+            loopStart = clock(now) - at;
+        }
+        if (!paused()) pausedAt = now;
+        expose(now);
+    }
+
+    /** Carries on from the frame it stopped on. */
+    void resume(long now) {
+        if (!paused()) return;
+        long held = now - pausedAt;
+        pausedAt = -1;
+        loopStart += held;
+        transitionStart += held;
+        expose(now);
+    }
+
+    /** Shows what it should be showing at {@code now}. */
+    private void expose(long now) {
+        long at = clock(now);
+        if (toward != null) {
+            show(pair.model, paused() ? STILL | (int) (range.start + Math.max(0, at - transitionStart))
+                    : ONCE | (int) Math.floorMod(transitionStart - range.start, 24000L));
+            return;
+        }
+        Manifest.State s = manifest.states.get(state);
+        if (paused() || s.once && at - loopStart >= s.ticks) show(s.model, STILL | (int) loopPhase(now));
+        else if (s.once) show(s.model, ONCE | (int) Math.floorMod(loopStart, 24000L));
+        else show(s.model, loopColour(now, loopPhase(now), s.ticks));
     }
 
     /** Called every tick with the state wanted. */
@@ -80,8 +161,17 @@ final class Animator {
         // Each world has a clock of its own: a model carried into one whose
         // clock is behind starts again on it, or a transition that began
         // "later" would be waited for until that clock caught up.
-        if (now < last) startLoop(toward != null ? toward : state, now);
+        if (now < last) {
+            long back = last - now;
+            boolean over = toward == null && manifest.states.get(state).once && last - loopStart >= manifest.states.get(state).ticks;
+            if (paused() || over) {
+                loopStart -= back;
+                transitionStart -= back;
+                if (paused()) pausedAt = Math.max(0, pausedAt - back);
+            } else startLoop(toward != null ? toward : state, now);
+        }
         last = now;
+        if (paused()) return;
         if (toward != null) {
             if (now < transitionStart + range.length) return;
             startLoop(toward, now);
@@ -90,8 +180,9 @@ final class Animator {
         Manifest.State current = manifest.states.get(state);
         long phase = loopPhase(now);
         // obj³'s clock is game time mod 24000, not a multiple of the loop:
-        // re-anchor the offset the tick it wraps, or the loop would jump.
-        if (Math.floorMod(now, 24000) == 0) show(current.model, loopColour(now, phase, current.ticks));
+        // re-anchor the offset the tick it wraps, or the loop would jump. And
+        // one played once is held still when it is over.
+        if (current.once || Math.floorMod(now, 24000) == 0) expose(now);
         if (desired == null || desired.equals(state) || !manifest.states.containsKey(desired)) return;
 
         String next = manifest.nextHop(state, desired);
@@ -116,12 +207,11 @@ final class Animator {
                 }
             }
         }
-        int start = Math.floorMod(Math.floorMod(now, 24000) - chosen.start, 24000);
-        show(p.model, 32768 + start);
         toward = next;
         pair = p;
         range = chosen;
         transitionStart = now;
+        expose(now);
     }
 
     /** Point {@code name} in the model's own space as the client draws it at {@code now}, or null. */
@@ -129,6 +219,7 @@ final class Animator {
         Manifest.Model m;
         double frame;
         boolean loop;
+        now = clock(now);
         if (toward != null) {
             m = manifest.models.get(pair.model);
             frame = Math.min(range.start + Math.max(0, now - transitionStart), m.frames - 1);
@@ -137,7 +228,7 @@ final class Animator {
             Manifest.State s = manifest.states.get(state);
             m = manifest.models.get(s.model);
             frame = (double) loopPhase(now) * m.frames / s.ticks;
-            loop = true;
+            loop = !s.once;
         }
         List<float[]> track = m.points.get(name);
         if (track == null || track.isEmpty()) return null;
@@ -153,8 +244,7 @@ final class Animator {
         state = name;
         loopStart = now;
         toward = null;
-        Manifest.State s = manifest.states.get(name);
-        show(s.model, loopColour(now, 0, s.ticks));
+        expose(now);
         if (was != null && !was.equals(name) && changed != null) changed.accept(was, name);
     }
 

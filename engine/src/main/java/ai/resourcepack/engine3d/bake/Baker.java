@@ -43,6 +43,9 @@ public final class Baker {
     public record Baked(Manifest manifest, Map<String, ObjCubed.Result> models) {
     }
 
+    /** A sound event's id, with or without its namespace. */
+    private static final java.util.regex.Pattern SOUND = java.util.regex.Pattern.compile("([a-z0-9_.-]+:)?[a-z0-9_./-]+");
+
     private final Rig rig;
     private final Spec spec;
     private final Consumer<String> log;
@@ -168,11 +171,22 @@ public final class Baker {
                 states.put(stateName(c.name(), states.keySet()), st);
             }
             if (states.isEmpty()) states.put("default", new Spec.State());
+            // The file's own pose, standing still: without it there is nothing to ask for that stops the animations.
+            else states.putIfAbsent(Manifest.REST, new Spec.State());
         }
         for (var e : states.entrySet()) {
             String clip = e.getValue().clip;
             if (clip != null && rig.clip(clip) == null)
                 throw new IOException(Messages.problem("state-no-clip", "state", e.getKey(), "clip", clip, "clips", clipNames()));
+            String then = e.getValue().then;
+            if (then != null && !states.containsKey(then)) throw new IOException(Messages.problem("then-no-state", "state", e.getKey(), "then", then));
+            Spec.Sound sound = e.getValue().sound;
+            if (sound != null && !SOUND.matcher(sound.name()).matches()) throw new IOException(Messages.problem("bad-sound", "state", e.getKey(), "sound", sound.name()));
+        }
+        if (spec.click != null) {
+            List<String> asked = new ArrayList<>(spec.click.states());
+            if (spec.click.play() != null) asked.add(spec.click.play());
+            for (String s : asked) if (!states.containsKey(s)) throw new IOException(Messages.problem("click-no-state", "state", s));
         }
 
         // Parts the spec leaves out go before anything measures the model.
@@ -289,22 +303,26 @@ public final class Baker {
         for (var e : states.entrySet()) {
             Spec.State st = e.getValue();
             double len = stateLength(st);
-            boolean still = st.clip == null && st.blend == null;
-            int ticks = still ? 1 : Math.max(2, (int) Math.round(len * 20));
-            int n = still ? 1 : Math.max(2, (int) Math.round(len * st.fps));
+            boolean still = st.still(), once = st.once();
+            // Played once, it is shown a frame a tick (as a transition is), its last frame the clip's end.
+            int ticks = still ? 1 : Math.max(2, (int) Math.round(len / st.speed * 20) + (once ? 1 : 0));
+            int n = still ? 1 : once ? ticks : Math.max(2, (int) Math.round(len / st.speed * st.fps));
             List<double[][]> frames = new ArrayList<>();
             List<Map<String, double[]>> pts = new ArrayList<>();
             for (int i = 0; i < n; i++) {
-                Rig.Local[] l = stateLocals(st, (double) i / n * len);
+                Rig.Local[] l = stateLocals(st, once ? (double) i / (n - 1) * len : (double) i / n * len);
                 frames.add(placed(l, keep, place));
                 pts.add(pointsAt(l, place));
             }
-            encode(models, manifest, e.getKey(), "loop", frames, ticks, pts, uvs, bodyFaces, headFaces, atlas);
+            encode(models, manifest, e.getKey(), once ? "once" : "loop", frames, ticks, pts, uvs, bodyFaces, headFaces, atlas);
             Manifest.State ms = new Manifest.State();
             ms.model = e.getKey();
             ms.ticks = ticks;
             ms.wait = st.wait;
+            ms.once = once;
+            ms.then = once ? st.then : null;
             if (st.syncAt != null) ms.syncs = new ArrayList<>(st.syncAt);
+            else if (once) ms.syncs = new ArrayList<>(List.of(ticks - 1)); // it is left from the pose it ends on
             else {
                 ms.syncs = new ArrayList<>();
                 int syncs = Math.max(1, st.syncs);
@@ -325,7 +343,7 @@ public final class Baker {
                 for (int i = 0; i <= frames + PAD; i++) {
                     double tA = (sync + i) / 20.0, tB = (i - frames) / 20.0;
                     double w = i >= frames ? 1 : smooth((double) i / frames);
-                    Rig.Local[] l = solveLegs(Rig.blend(stateLocals(a, tA), stateLocals(b, tB), w));
+                    Rig.Local[] l = solveLegs(Rig.blend(stateLocals(a, tA * a.speed), stateLocals(b, tB * b.speed), w));
                     strip.add(placed(l, keep, place));
                     pts.add(pointsAt(l, place));
                 }
@@ -529,10 +547,19 @@ public final class Baker {
         return clip != null && clip.length() > 0 ? clip.length() : 2;
     }
 
-    /** A state's bone pose at time {@code t} (seconds, wrapped to its clip). */
+    /** A state's bone pose {@code t} seconds into its clip: wrapped for a loop, kept to its ends for one played once. */
     private Rig.Local[] stateLocals(Spec.State st, double t) throws IOException {
         Rig.Clip clip = st.clip != null ? rig.clip(st.clip) : null;
-        double tt = clip != null && clip.length() > 0 ? ((t % clip.length()) + clip.length()) % clip.length() : 0;
+        double tt = 0;
+        if (clip != null && clip.length() > 0) {
+            double len = clip.length();
+            if (st.freeze != null) tt = Math.min(st.freeze, len);
+            else {
+                if (st.once()) t = Math.max(0, Math.min(len, t));
+                if (st.reverse) t = len - t;
+                tt = st.once() ? t : ((t % len) + len) % len;
+            }
+        }
         Rig.Local[] local = rig.localPose(clip, tt);
         // A second clip held at one moment: Walk half-way towards Idle is a shuffle.
         if (st.blend != null) {

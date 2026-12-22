@@ -8,7 +8,11 @@ public interface Model {
 
     String name();
 
-    /** Its looping states (idle, walk, ...), each an animation the model can settle in. */
+    /**
+     * Its states (idle, walk, open...): animations that loop, ones played once
+     * and held, and still poses. A file with animations and no states of its
+     * own in its .yml has one called {@code rest} that stands still.
+     */
     Set<String> states();
 
     String defaultState();

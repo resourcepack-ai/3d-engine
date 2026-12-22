@@ -18,7 +18,7 @@ import java.util.Map;
 public final class Manifest {
 
     /** Bumped whenever the bake's output changes, so old caches are rebuilt. */
-    public static final int BAKE_VERSION = 5;
+    public static final int BAKE_VERSION = 6;
 
     public String name;
     public String hash;
@@ -49,6 +49,8 @@ public final class Manifest {
     /** The texture height of every game model, summed: what the model costs the client's item atlas. */
     public long texels;
 
+    /** The still state a file with animations gets when its .yml lists no states. */
+    public static final String REST = "rest";
     public static final String LOOK = ".look";
     public static final String LOOK_PIVOT = "_look";
     /** A seat that rides a bone is the point {@code SEAT + its name}. */
@@ -56,8 +58,12 @@ public final class Manifest {
 
     public static final class State {
         public String model;
-        /** One loop, in ticks. */
+        /** One loop, in ticks; for one played once, its frames, one a tick. */
         public int ticks;
+        /** Played once and held on its last frame, rather than looped. */
+        public boolean once;
+        /** Played once: the state it goes to at the end, or null to hold. */
+        public String then;
         /** Ticks into the loop at which a transition out may start. */
         public List<Integer> syncs;
         /** Wait for the next sync point (locomotion) rather than take the nearest. */
@@ -83,7 +89,7 @@ public final class Manifest {
     }
 
     public static final class Model {
-        /** "loop", "oneshot", "look" (a head) or "icon". */
+        /** "loop", "once" (a state played once), "oneshot" (a transition), "look" (a head) or "icon". */
         public String kind;
         public int frames;
         public int ticks;

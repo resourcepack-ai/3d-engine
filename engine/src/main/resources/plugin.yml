@@ -18,13 +18,19 @@ permissions:
     default: op
     children:
       3dengine.list: true
+      3dengine.near: true
       3dengine.place.command: true
       3dengine.give: true
       3dengine.give.others: true
       3dengine.remove: true
       3dengine.scale: true
       3dengine.rotate: true
+      3dengine.move: true
+      3dengine.name: true
       3dengine.state: true
+      3dengine.play: true
+      3dengine.pause: true
+      3dengine.resume: true
       3dengine.sit: true
       3dengine.info: true
       3dengine.quality: true
@@ -34,6 +40,9 @@ permissions:
       3dengine.place: true
   3dengine.list:
     description: /3d list, every model and any that failed to load.
+    default: op
+  3dengine.near:
+    description: /3d near, the placed models around you and where they are.
     default: op
   3dengine.place.command:
     description: /3d place, put any model down where you look.
@@ -53,8 +62,23 @@ permissions:
   3dengine.rotate:
     description: /3d rotate, turn the model you look at.
     default: op
+  3dengine.move:
+    description: /3d move, nudge a placed model or bring it to where you look.
+    default: op
+  3dengine.name:
+    description: /3d name, name a placed model so commands can say which one (#name).
+    default: op
   3dengine.state:
     description: /3d state, switch the animation of the model you look at.
+    default: op
+  3dengine.play:
+    description: /3d play, play one of its animations once.
+    default: op
+  3dengine.pause:
+    description: /3d pause, stop its animation on the frame showing.
+    default: op
+  3dengine.resume:
+    description: /3d resume, carry on with a paused animation.
     default: op
   3dengine.sit:
     description: /3d sit, sit in a seat of the model you look at, by name.
@@ -79,6 +103,9 @@ permissions:
     default: op
   3dengine.ride:
     description: Sit in a model's seats by right-clicking it.
+    default: true
+  3dengine.click:
+    description: Right-clicking a model does what its click settings say (opens it, runs its commands).
     default: true
   3dengine.update:
     description: Be told on joining when a newer 3D Engine is on SpigotMC.

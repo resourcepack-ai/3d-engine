@@ -110,6 +110,13 @@ public interface Engine3D {
         return found;
     }
 
+    /** The models called {@code name} (see {@link ModelInstance#name}) in loaded chunks. */
+    default java.util.List<ModelInstance> named(String name) {
+        java.util.List<ModelInstance> found = new java.util.ArrayList<>();
+        for (ModelInstance model : instances()) if (model.valid() && name != null && name.equalsIgnoreCase(model.name())) found.add(model);
+        return found;
+    }
+
     /** The instance drawn by {@code entity} (its display, or a mover's brain). */
     Optional<ModelInstance> instance(Entity entity);
 
