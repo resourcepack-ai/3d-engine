@@ -2,7 +2,7 @@ plugins {
     id 'com.gradleup.shadow' version '8.3.5'
 }
 
-version = '0.2.0'
+version = '0.2.1'
 base { archivesName = '3DEngine' }
 
 repositories {
@@ -34,7 +34,16 @@ dependencies {
     paperCompileOnly 'io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT'
     // The small library our plugins shade in (the usage heartbeat), relocated
     // below so it never meets another plugin's copy.
-    implementation 'ai.resourcepack:common:0.10.0'
+    implementation 'ai.resourcepack:common:0.11.0'
+
+    // MiniMessage, which messages.yml takes beside & codes. Spigot has none and
+    // Paper's must not meet this copy, so it is relocated below. Gson is the
+    // server's.
+    implementation('net.kyori:adventure-text-minimessage:4.26.1')
+    implementation('net.kyori:adventure-text-serializer-gson:4.26.1') {
+        exclude group: 'com.google.code.gson'
+    }
+    implementation('net.kyori:adventure-text-serializer-legacy:4.26.1')
 }
 
 // The shaded jar is the plugin. The plain one keeps a classifier so the two
@@ -43,6 +52,11 @@ shadowJar {
     archiveClassifier.set('')
     from sourceSets.paper.output
     relocate 'ai.resourcepack.common', 'ai.resourcepack.engine3d.libs.common'
+    relocate 'net.kyori', 'ai.resourcepack.engine3d.libs.kyori'
+    dependencies {
+        exclude(dependency('org.jetbrains:annotations'))
+        exclude(dependency('org.jspecify:jspecify'))
+    }
 }
 
 jar {

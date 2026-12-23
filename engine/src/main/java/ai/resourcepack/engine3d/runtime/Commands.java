@@ -1,5 +1,6 @@
 package ai.resourcepack.engine3d.runtime;
 
+import ai.resourcepack.common.text.MiniText;
 import ai.resourcepack.engine3d.text.Messages;
 import ai.resourcepack.engine3d.api.ModelInstance;
 import ai.resourcepack.engine3d.runtime.movement.Terrain;
@@ -499,8 +500,8 @@ final class Commands implements CommandExecutor, TabCompleter, Listener {
         String still = m.manifest.icon != null ? m.manifest.icon : m.manifest.states.get(m.defaultState()).model;
         ItemStack item = Animator.item(m.name(), still, 0);
         ItemMeta meta = item.getItemMeta();
-        meta.setItemName(Messages.get("commands.item-name", "model", m.name()));
-        meta.setLore(Messages.get("commands.item-lore").lines().toList());
+        meta.setItemName(MiniText.legacy(Messages.get("commands.item-name", "model", m.name())));
+        meta.setLore(MiniText.legacy(Messages.get("commands.item-lore")).lines().toList());
         meta.getPersistentDataContainer().set(PLACES, PersistentDataType.STRING, m.name());
         item.setItemMeta(meta);
         return item;

@@ -6,7 +6,10 @@
 #                        leave it out, but keep its spelling.
 #   {count:item|items}   Picks a word by the number: "1 item", "2 items". Three
 #                        words are one, few and many, for Russian and the like.
-#   &a  &c  &f           Colors, everywhere but the console section.
+#   &a  &c  &f            Colors, everywhere but the console section.
+#   <red>  <bold>        The same in MiniMessage, if you prefer it, and all it
+#                        can do: <gradient:#9055FF:#13E2DA>, <hover:...>,
+#                        <click:...>, <lang:...>. Mix the two freely.
 #
 # An empty message ("") is not sent to chat at all. Start a line over by
 # deleting it: whatever is missing here is said in English.

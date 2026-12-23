@@ -1,5 +1,6 @@
 package ai.resourcepack.engine3d;
 
+import ai.resourcepack.common.text.MiniText;
 import ai.resourcepack.engine3d.text.Messages;
 import ai.resourcepack.engine3d.api.Engine3D;
 import ai.resourcepack.engine3d.api.Model;
@@ -72,9 +73,9 @@ public final class Engine3DPlugin extends JavaPlugin implements Engine3D {
 
     /** The join nudge: the sentence, then the link as one clickable piece. */
     private void tellUpdate(Player player, UpdateCheck.Update update) {
-        BaseComponent words = TextComponent.fromLegacy(Messages.get("commands.update",
-                "latest", update.latest(), "running", update.running()) + " ");
-        BaseComponent link = TextComponent.fromLegacy(Messages.get("commands.update-link"));
+        BaseComponent words = TextComponent.fromLegacy(MiniText.legacy(Messages.get("commands.update",
+                "latest", update.latest(), "running", update.running())) + " ");
+        BaseComponent link = TextComponent.fromLegacy(MiniText.legacy(Messages.get("commands.update-link")));
         link.setClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, update.url()));
         link.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
                 new net.md_5.bungee.api.chat.hover.content.Text(update.url())));

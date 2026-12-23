@@ -1,11 +1,10 @@
 package ai.resourcepack.engine3d.text;
 
 import ai.resourcepack.common.text.MessagesFile;
-import org.bukkit.ChatColor;
+import ai.resourcepack.common.text.MiniText;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.Plugin;
 
-import java.util.function.UnaryOperator;
 
 /**
  * Every word the plugin says, out of {@code messages.yml} and nowhere in the
@@ -14,7 +13,7 @@ import java.util.function.UnaryOperator;
  * syntax, {@code problems} what can be wrong with a model or an effect and
  * {@code console} the log.
  *
- * <p>Colors are {@code &} codes. A value goes in after they are read, so
+ * <p>Colors are {@code &} codes or MiniMessage. A value goes in after they are read, so
  * nothing in one is taken for a color.
  */
 public final class Messages {
@@ -24,8 +23,7 @@ public final class Messages {
 
     /** Reads the server's messages.yml, on start and on {@code /3d reload}. */
     public static void load(Plugin plugin) {
-        ai.resourcepack.common.text.Messages.format(
-                text -> ChatColor.translateAlternateColorCodes('&', text), UnaryOperator.identity());
+        MiniText.messages();
         MessagesFile.load(plugin.getDataFolder().toPath(), plugin.getLogger()::warning);
     }
 
@@ -37,12 +35,12 @@ public final class Messages {
     /** Sends one of {@code commands}, unless the server has emptied it. */
     public static void tell(CommandSender to, String key, Object... values) {
         String text = get("commands." + key, values);
-        if (!text.isEmpty()) to.sendMessage(text);
+        MiniText.send(to, text);
     }
 
     /** One of {@code problems}: what is wrong with a model or an effect. */
     public static String problem(String key, Object... values) {
-        return get("problems." + key, values);
+        return MiniText.legacy(get("problems." + key, values));
     }
 
     /** A line for the console. */
