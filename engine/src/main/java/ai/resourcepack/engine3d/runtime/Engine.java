@@ -391,7 +391,7 @@ public final class Engine implements Listener {
     }
 
     void send(Player p) {
-        if (pack == null) return;
+        if (pack == null || !GameVersion.draws(p)) return;
         String url;
         if (uploading && pack.hex().equals(hosted)) url = uploader.linkFor(pack.hex());
         else if (uploading && !pack.hex().equals(failed)) return; // still going up: sent once it is there

@@ -242,6 +242,7 @@ console:
   # Starting
   tagline: "Any 3D model file, in game."
   models-baking: "Baked in the background, each logged as it is done"
+  server-too-old: "3D Engine draws its models with Minecraft 26.3's shaders, and this server runs {version}: update it to 26.3 or newer. Turning off."
   no-models-folder: "Couldn't make the models folder: {error}"
   config-unreadable: "config.yml can't be read, so the settings already loaded stay: {error}"
   seats-lifted: "Can't move a seat with its rider in place on this server; riders are lifted off and back on each move."

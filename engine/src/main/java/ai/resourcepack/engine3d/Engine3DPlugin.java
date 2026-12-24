@@ -44,6 +44,11 @@ public final class Engine3DPlugin extends JavaPlugin implements Engine3D {
     public void onEnable() {
         saveDefaultConfig();
         Messages.load(this);
+        if (!ai.resourcepack.engine3d.runtime.GameVersion.serves(org.bukkit.Bukkit.getBukkitVersion())) {
+            getLogger().severe(Messages.console("server-too-old", "version", org.bukkit.Bukkit.getBukkitVersion().split("-")[0]));
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
         if (updates != null) updates.stop();
         updates = UpdateCheck.spigot(this, SPIGOT_RESOURCE)
                 .name("3D Engine")
